@@ -88,9 +88,7 @@ fn launch_desktop(metrics: bool) {
             .with_app_id("io.marc.term")
             .with_size(1024., 768.)
             .with_min_size(400., 250.)
-            .with_icon(LaunchConfig::window_icon(include_bytes!(
-                "../../../icon.png"
-            ))),
+            .with_icon_bytes(include_bytes!("../../../icon.png")),
         );
 
     launch(launch_config);

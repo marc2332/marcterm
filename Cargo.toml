@@ -33,16 +33,16 @@ marcterm-session = { path = "crates/marcterm-session", version = "0.6.3" }
 marcterm-secrets = { path = "crates/marcterm-secrets", version = "0.6.3" }
 marcterm-projects = { path = "crates/marcterm-projects", version = "0.6.3", default-features = false }
 marcterm-client = { path = "crates/marcterm-client", version = "0.6.3" }
-marcgit = { path = "../../marcgit/trunk", default-features = false }
+marcgit = { git = "https://github.com/marc2332/git", rev = "421706b3d2fa2e4a076aaa444f0c96bcff4e61ec", default-features = false }
 marcterm-ui = { path = "crates/marcterm-ui", version = "0.6.3", default-features = false }
-freya = { git = "https://github.com/freya-rs/freya", rev = "34d9d83bdc0cae96f45491e755cb4a92bfc1d94f", features = [
+freya = { git = "https://github.com/freya-rs/freya", rev = "fbef744f090928bd5ee8fcb015eaadff16d2035c", features = [
   "radio",
   "material-design",
   "icons-lucide",
   "router",
 ] }
-freya-metrics-plugin = { git = "https://github.com/freya-rs/freya", rev = "34d9d83bdc0cae96f45491e755cb4a92bfc1d94f" }
-freya-testing = { git = "https://github.com/freya-rs/freya", rev = "34d9d83bdc0cae96f45491e755cb4a92bfc1d94f" }
+freya-metrics-plugin = { git = "https://github.com/freya-rs/freya", rev = "fbef744f090928bd5ee8fcb015eaadff16d2035c" }
+freya-testing = { git = "https://github.com/freya-rs/freya", rev = "fbef744f090928bd5ee8fcb015eaadff16d2035c" }
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
