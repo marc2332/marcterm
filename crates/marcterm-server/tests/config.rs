@@ -10,7 +10,6 @@ fn server_config_loads_only_server_settings() {
 listen = "127.0.0.1:9000"
 data_dir = "server-state"
 shell = "fish"
-plugins_dir = "plugins"
 "#,
     )
     .unwrap();
@@ -18,7 +17,6 @@ plugins_dir = "plugins"
     config.validate().unwrap();
     assert_eq!(config.listen, "127.0.0.1:9000".parse().unwrap());
     assert_eq!(config.shell.as_deref(), Some("fish"));
-    assert_eq!(config.plugins_dir, Some(directory.path().join("plugins")));
     assert_eq!(config.data_dir.unwrap().to_str(), Some("server-state"));
 
     std::fs::write(&path, "font_size = 16.0").unwrap();

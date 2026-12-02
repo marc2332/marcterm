@@ -1,7 +1,6 @@
 use freya::icons::lucide;
 use freya::material_design::RippleExt;
 use freya::prelude::*;
-use marcterm_ui::workspace::BackendContext;
 use marcterm_ui::{SettingsContent, SettingsSection};
 
 #[derive(PartialEq)]
@@ -67,8 +66,7 @@ struct SettingsView;
 
 impl Component for SettingsView {
     fn render(&self) -> impl IntoElement {
-        let mut page = use_state(|| SettingsSection::Plugins);
-        let connection = use_hook(BackendContext::get).map(|context| context.0.connection.clone());
+        let mut page = use_state(|| SettingsSection::Metrics);
 
         rect()
             .width(Size::fill())
@@ -85,7 +83,6 @@ impl Component for SettingsView {
                     .spacing(6.)
                     .children(
                         [
-                            (SettingsSection::Plugins, "Plugins", lucide::puzzle()),
                             (SettingsSection::Metrics, "Metrics", lucide::activity()),
                             (SettingsSection::About, "About", lucide::info()),
                         ]
@@ -124,7 +121,6 @@ impl Component for SettingsView {
                             .padding((20., 24.))
                             .child(SettingsContent {
                                 section: *page.read(),
-                                connection,
                             }),
                     ),
             )

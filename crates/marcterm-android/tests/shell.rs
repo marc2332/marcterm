@@ -124,13 +124,8 @@ fn routes_keep_the_measured_terminal_attached() {
     let settings_tab = label(&runner, "Settings").unwrap();
     runner.press_touch(settings_tab);
     runner.poll_n(Duration::from_millis(16), 4);
-    assert!(label(&runner, "Plugins").is_none());
+    assert!(label(&runner, "Metrics").is_none());
     runner.release_touch(settings_tab);
-    click(&mut runner, "Plugins");
-    wait(&mut runner, |runner| {
-        label(runner, "Connect to a session to see its plugins.").is_some()
-    });
-    click(&mut runner, "Back");
     wait(&mut runner, |runner| label(runner, "Metrics").is_some());
     assert!(label(&runner, "Back").is_none());
     click(&mut runner, "Metrics");
@@ -271,13 +266,13 @@ fn routes_keep_the_measured_terminal_attached() {
     click(&mut runner, "Back");
     click(&mut runner, "Settings");
     wait(&mut runner, |runner| {
-        terminal(runner).is_none() && label(runner, "Plugins").is_some()
+        terminal(runner).is_none() && label(runner, "Metrics").is_some()
     });
     assert!(label(&runner, "Session").is_some());
     assert!(sessions()[0].controller_attached);
-    click(&mut runner, "Plugins");
+    click(&mut runner, "Metrics");
     wait(&mut runner, |runner| {
-        label(runner, "This server has no plugins loaded.").is_some()
+        label(runner, "Metrics overlays are unavailable.").is_some()
     });
     back.try_send(()).unwrap();
     back.try_send(()).unwrap();

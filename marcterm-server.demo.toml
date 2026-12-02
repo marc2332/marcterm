@@ -7,9 +7,6 @@ shell = "bash"
 
 # data_dir = "/path/to/server-state"
 
-# Plugin source directory, resolved relative to this configuration file.
-# plugins_dir = "marcterm/plugins"
-
 # Opt-in program resume rules for the Linux PTY server.
 # [resume.trust.pi]
 # command = ["pi", "--session", "{uuid}"]

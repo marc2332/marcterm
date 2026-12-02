@@ -22,11 +22,6 @@ struct Cli {
     shell: Option<String>,
     #[arg(long)]
     data_dir: Option<PathBuf>,
-    #[arg(
-        long,
-        help = "Load init.lua and enabled plugins from this directory instead of the default"
-    )]
-    plugins_dir: Option<PathBuf>,
     #[arg(long, help = "Enable Nagle's algorithm instead of TCP_NODELAY")]
     nagle: bool,
     #[command(subcommand)]
@@ -75,9 +70,6 @@ async fn run(cli: Cli) -> Result<(), String> {
     }
     if let Some(data_dir) = &cli.data_dir {
         config.data_dir = Some(data_dir.clone());
-    }
-    if let Some(directory) = cli.plugins_dir {
-        config.plugins_dir = Some(directory);
     }
     config.validate()?;
     let data_dir = config
@@ -163,21 +155,7 @@ async fn run(cli: Cli) -> Result<(), String> {
         .set_nonblocking(true)
         .map_err(|error| error.to_string())?;
     let address = listener.local_addr().map_err(|error| error.to_string())?;
-    let report_address = if address.ip().is_unspecified() {
-        SocketAddr::new(
-            if address.is_ipv4() {
-                std::net::Ipv4Addr::LOCALHOST.into()
-            } else {
-                std::net::Ipv6Addr::LOCALHOST.into()
-            },
-            address.port(),
-        )
-    } else {
-        address
-    };
-    state
-        .initialize_plugins(config.plugins_dir, Some(format!("http://{report_address}")))
-        .await?;
+    state.restore_workspaces().await?;
     let handle = axum_server::Handle::new();
     let shutdown_handle = handle.clone();
     let shutdown_state = state.clone();

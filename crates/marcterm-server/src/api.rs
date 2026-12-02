@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::ops::Deref;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
 
 use axum::extract::{DefaultBodyLimit, Request, State};
@@ -17,7 +17,6 @@ use crate::auth::Auth;
 use crate::config::ResumeConfig;
 use crate::control::{self, AttachmentRegistry};
 use crate::github::PullRequestCache;
-use crate::plugins::{self, Plugins};
 use crate::sessions::Session;
 use crate::workspace;
 use crate::workspaces::{self, WorkspaceSession};
@@ -54,11 +53,11 @@ pub struct ServerStateInner {
     pub(crate) shell: Option<Arc<str>>,
     pub(crate) session_creation: Arc<Mutex<()>>,
     pub(crate) session_creation_requests: Arc<Semaphore>,
-    pub(crate) plugins: Arc<Plugins>,
     pub(crate) stopping: Arc<AtomicBool>,
     logins: Arc<Semaphore>,
     streams: Arc<Semaphore>,
     pub(crate) workspace_sessions: Arc<Mutex<HashMap<String, WorkspaceSession>>>,
+    workspaces_initialized: Arc<Mutex<bool>>,
     pub(crate) pull_requests: Arc<PullRequestCache>,
     pub(crate) worktrees: Arc<WorktreeCache>,
     pub(crate) attachments: Arc<AttachmentRegistry>,
@@ -67,11 +66,9 @@ pub struct ServerStateInner {
 
 impl ServerState {
     pub fn new(auth: Auth, server_id: String) -> Self {
-        let plugins = Arc::new(Plugins::new(auth.data_directory().to_path_buf()));
         Self {
             inner: Arc::new(ServerStateInner {
                 auth: Arc::new(auth),
-                plugins,
                 stopping: Arc::new(AtomicBool::new(false)),
                 sessions: Arc::default(),
                 server_id: Arc::new(server_id),
@@ -82,20 +79,13 @@ impl ServerState {
                 logins: Arc::new(Semaphore::new(2)),
                 streams: Arc::new(Semaphore::new(MAX_STREAMS)),
                 workspace_sessions: Arc::default(),
+                workspaces_initialized: Arc::default(),
                 pull_requests: Arc::default(),
                 worktrees: Arc::default(),
                 attachments: Arc::default(),
                 controls: Arc::new(Semaphore::new(64)),
             }),
         }
-    }
-
-    pub(crate) fn downgrade(&self) -> Weak<ServerStateInner> {
-        Arc::downgrade(&self.inner)
-    }
-
-    pub(crate) fn from_inner(inner: Arc<ServerStateInner>) -> Self {
-        Self { inner }
     }
 
     pub fn with_shell(mut self, shell: Option<String>) -> Self {
@@ -106,6 +96,18 @@ impl ServerState {
     pub fn with_resume(mut self, resume: ResumeConfig) -> Self {
         Arc::make_mut(&mut self.inner).resume = Arc::new(resume);
         self
+    }
+
+    pub async fn restore_workspaces(&self) -> Result<(), String> {
+        let mut initialized = self.workspaces_initialized.lock().await;
+        if *initialized {
+            return Err("Server workspaces have already been restored".into());
+        }
+
+        self.load_workspace_sessions().await?;
+        self.recover_workspace_sessions().await?;
+        *initialized = true;
+        Ok(())
     }
 
     pub(crate) fn ensure_running(&self) -> Result<(), ApiError> {
@@ -167,7 +169,6 @@ impl ServerState {
         self.worktrees.stop();
         let _creation = self.session_creation.lock().await;
         self.snapshot_resume().await;
-        self.plugins.shutdown().await;
         for session in self.all_terminals().await {
             let _ = tokio::task::spawn_blocking(move || session.terminate()).await;
         }
@@ -253,12 +254,10 @@ pub fn router(state: ServerState) -> Router {
         .merge(workspace::routes())
         .merge(workspaces::routes())
         .merge(control::routes())
-        .merge(plugins::protected_routes())
         .route_layer(middleware::from_fn_with_state(state.clone(), require_auth));
     Router::new()
         .merge(system::public_routes())
         .merge(auth::public_routes())
-        .merge(plugins::reporting_routes())
         .merge(protected)
         .layer(DefaultBodyLimit::max(65536))
         .layer(middleware::from_fn(log_request))

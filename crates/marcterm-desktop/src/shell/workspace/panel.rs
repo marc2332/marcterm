@@ -260,6 +260,7 @@ impl ComponentOwned for Panel {
         } else {
             Border::new().fill(Color::TRANSPARENT).width(2.0)
         };
+
         let title = {
             let terminal = handle.term();
             if terminal.title.is_empty() {
@@ -272,7 +273,7 @@ impl ComponentOwned for Panel {
         let panel = rect()
             .expanded()
             .layer(Layer::Relative(1))
-            .padding(8.)
+            .padding(9.)
             .corner_radius(14.)
             .overflow(Overflow::Clip)
             .shadow((0., 2., 8., 0., Color::from_argb(60, 0, 0, 0)))

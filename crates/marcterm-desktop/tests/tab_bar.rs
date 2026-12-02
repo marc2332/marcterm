@@ -27,10 +27,6 @@ struct ArchiveFixture {
 }
 
 impl ArchiveFixture {
-    fn new() -> Self {
-        Self::configured(false)
-    }
-
     fn git(directory: &Path, arguments: &[&str]) -> String {
         let output = Command::new("git")
             .current_dir(directory)
@@ -47,7 +43,7 @@ impl ArchiveFixture {
         String::from_utf8(output.stdout).unwrap()
     }
 
-    fn configured(plugins: bool) -> Self {
+    fn new() -> Self {
         let directory = tempfile::tempdir().unwrap();
         let project = ProjectInfo {
             root: directory.path().join("project"),
@@ -135,19 +131,6 @@ impl ArchiveFixture {
         let server_id = random_id();
         let state = ServerState::new(Auth::new(directory.path().to_path_buf()), server_id.clone());
         let runtime = tokio::runtime::Runtime::new().unwrap();
-        if plugins {
-            let root = directory.path().join("server-plugins");
-            std::fs::create_dir_all(&root).unwrap();
-            std::fs::write(
-                root.join("init.lua"),
-                "return { plugins = { { id = 'sidebar-plugin', entry = 'plugin.lua' } } }",
-            )
-            .unwrap();
-            std::fs::write(root.join("plugin.lua"), "return { version = '1.2.3' }").unwrap();
-            runtime
-                .block_on(state.initialize_plugins(Some(root), None))
-                .unwrap();
-        }
 
         let application = axum::Router::new()
             .route(
@@ -463,31 +446,27 @@ impl Sidebar {
 }
 
 #[test]
-fn sidebar_add_project_button_and_settings_show_connected_server_plugins() {
-    {
-        let fixture = ArchiveFixture::configured(true);
-        let _runtime_guard = fixture.runtime.enter();
-        let mut sidebar = fixture.launch();
-        sidebar.0.poll_n(Duration::from_millis(16), 20);
-        sidebar.click_action("Add project");
-        sidebar.wait_for(|sidebar| sidebar.label_exists("Add Project"));
-        sidebar.0.poll_n(Duration::from_millis(16), 20);
-        sidebar.click_label("Cancel");
-        sidebar.0.poll_n(Duration::from_millis(16), 20);
-        sidebar.click_action("Settings");
-        sidebar.wait_for(|sidebar| sidebar.label_exists("sidebar-plugin"));
-        assert!(!sidebar.label_exists("Version 1.2.3"));
-        assert!(!sidebar.label_exists("Version not specified"));
-        sidebar.0.poll_n(Duration::from_millis(16), 20);
-        sidebar.click_action("About");
-        sidebar.wait_for(|sidebar| sidebar.label_exists("Copy config path"));
-        assert!(sidebar.label_exists(&format!("Version {}", env!("CARGO_PKG_VERSION"))));
-        assert!(sidebar.label_exists("Website"));
-        assert!(sidebar.label_exists("Source code"));
-        sidebar.click_action("Close settings");
-        sidebar.0.poll_n(Duration::from_millis(16), 20);
-        assert!(!sidebar.label_exists("Copy config path"));
-    }
+fn sidebar_opens_add_project_and_settings() {
+    let fixture = ArchiveFixture::new();
+    let _runtime_guard = fixture.runtime.enter();
+    let mut sidebar = fixture.launch();
+    sidebar.0.poll_n(Duration::from_millis(16), 20);
+    sidebar.click_action("Add project");
+    sidebar.wait_for(|sidebar| sidebar.label_exists("Add Project"));
+    sidebar.0.poll_n(Duration::from_millis(16), 20);
+    sidebar.click_label("Cancel");
+    sidebar.0.poll_n(Duration::from_millis(16), 20);
+    sidebar.click_action("Settings");
+    sidebar.wait_for(|sidebar| sidebar.label_exists("Metrics overlays are unavailable."));
+    sidebar.0.poll_n(Duration::from_millis(16), 20);
+    sidebar.click_action("About");
+    sidebar.wait_for(|sidebar| sidebar.label_exists("Copy config path"));
+    assert!(sidebar.label_exists(&format!("Version {}", env!("CARGO_PKG_VERSION"))));
+    assert!(sidebar.label_exists("Website"));
+    assert!(sidebar.label_exists("Source code"));
+    sidebar.click_action("Close settings");
+    sidebar.0.poll_n(Duration::from_millis(16), 20);
+    assert!(!sidebar.label_exists("Copy config path"));
 }
 
 #[test]

@@ -7,7 +7,7 @@ use crate::shell::{
     pages::{
         devices::{Devices, NewDeviceEditor, SavedDeviceEditor},
         sessions::Sessions,
-        settings::{About, Metrics, Plugins, Settings},
+        settings::{About, Metrics, Settings},
         workspace::{AddProject, SessionTree, TerminalPage, WorkspaceView},
     },
 };
@@ -34,8 +34,6 @@ pub(super) enum Route {
         #[end_layout]
         #[route("/settings", Settings)]
         Settings,
-        #[route("/settings/plugins", Plugins)]
-        Plugins,
         #[route("/settings/metrics", Metrics)]
         Metrics,
         #[route("/settings/about", About)]
@@ -50,9 +48,7 @@ impl Route {
             Self::AddDevice | Self::EditDevice { .. } => None,
             Self::Session | Self::AddProject => Some(NavDestination::Session),
             Self::Terminal => None,
-            Self::Settings | Self::Plugins | Self::Metrics | Self::About => {
-                Some(NavDestination::Settings)
-            }
+            Self::Settings | Self::Metrics | Self::About => Some(NavDestination::Settings),
         }
     }
 

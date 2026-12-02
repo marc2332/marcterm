@@ -301,16 +301,6 @@ impl SharedLayout {
 
         for (id, key) in removed {
             state.close_panel_terminal(&id, &key).await?;
-            state
-                .plugins
-                .event(
-                    "panel.closed",
-                    serde_json::json!({ "session_id": id, "panel_key": key }),
-                )
-                .await;
-        }
-        for id in current.difference(&previous) {
-            state.plugin_event("panel.created", id).await;
         }
         Ok(document)
     }
@@ -389,16 +379,6 @@ impl SharedLayout {
         drop(layout);
         for (id, key) in removed {
             state.close_panel_terminal(&id, &key).await?;
-            state
-                .plugins
-                .event(
-                    "panel.closed",
-                    serde_json::json!({ "session_id": id, "panel_key": key }),
-                )
-                .await;
-        }
-        for id in current.difference(&previous) {
-            state.plugin_event("panel.created", id).await;
         }
         Ok((true, document))
     }

@@ -248,7 +248,7 @@ impl ServerState {
                     columns: 80,
                 };
                 state
-                    .create_terminal(request, None, Some(terminal))
+                    .restore_terminal(request, terminal)
                     .await
                     .map_err(|error| error.1)?;
             }

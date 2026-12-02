@@ -13,7 +13,7 @@ impl Drop for RunningServer {
     }
 }
 
-fn check_listener(listen: &str, override_listener: bool, nagle: bool, custom_plugins: bool) {
+fn check_listener(listen: &str, override_listener: bool, nagle: bool) {
     let directory = tempfile::tempdir().unwrap();
     let state_directory = directory.path().join("state");
     let config_path = directory.path().join("marcterm-server.toml");
@@ -27,25 +27,6 @@ fn check_listener(listen: &str, override_listener: bool, nagle: bool, custom_plu
         format!("listen = '{configured_listener}'\ndata_dir = 'unused-server-state'\n"),
     )
     .unwrap();
-    let plugins_directory = directory.path().join("plugins");
-    if custom_plugins {
-        std::fs::create_dir(&plugins_directory).unwrap();
-        std::fs::write(
-            plugins_directory.join("init.lua"),
-            "return { plugins = { { id = 'example', entry = 'main.lua' } } }",
-        )
-        .unwrap();
-        std::fs::write(
-            plugins_directory.join("main.lua"),
-            "marcterm.on('server.ready', function() marcterm.storage:set('loaded', true) end)",
-        )
-        .unwrap();
-        std::fs::write(
-            &config_path,
-            format!("listen = '{configured_listener}'\nplugins_dir = 'missing-plugins'\n"),
-        )
-        .unwrap();
-    }
     let mut command = Command::new(env!("CARGO_BIN_EXE_marcterm-server"));
     command
         .arg("--config")
@@ -59,9 +40,6 @@ fn check_listener(listen: &str, override_listener: bool, nagle: bool, custom_plu
     }
     if nagle {
         command.arg("--nagle");
-    }
-    if custom_plugins {
-        command.arg("--plugins-dir").arg(&plugins_directory);
     }
     let mut server = RunningServer(command.spawn().unwrap());
     let stdout = server.0.stdout.take().unwrap();
@@ -101,13 +79,6 @@ fn check_listener(listen: &str, override_listener: bool, nagle: bool, custom_plu
     assert!(!second.status.success());
     assert!(String::from_utf8_lossy(&second.stderr).contains("already using this data directory"));
     assert!(!state_directory.join("password.hash").exists());
-    if custom_plugins {
-        let storage: serde_json::Value = serde_json::from_slice(
-            &std::fs::read(state_directory.join("plugins/example/storage.json")).unwrap(),
-        )
-        .unwrap();
-        assert_eq!(storage["values"]["loaded"], true);
-    }
 }
 
 #[cfg(unix)]
@@ -120,7 +91,7 @@ fn server_cli_identifies_unusable_data_directory() {
     std::fs::write(&config, "").unwrap();
     let link = directory.path().join("build-cache");
     symlink(directory.path().join("removed-cache"), &link).unwrap();
-    let data = link.join("plugin-dev");
+    let data = link.join("server-state");
     let result = Command::new(env!("CARGO_BIN_EXE_marcterm-server"))
         .arg("--config")
         .arg(config)
@@ -135,19 +106,14 @@ fn server_cli_identifies_unusable_data_directory() {
 }
 
 #[test]
-fn server_cli_custom_plugin_directory_overrides_configuration() {
-    check_listener("127.0.0.1:0", false, false, true);
-}
-
-#[test]
 fn server_cli_accepts_nagle_flag() {
-    check_listener("127.0.0.1:0", true, true, false);
+    check_listener("127.0.0.1:0", true, true);
 }
 
 #[test]
 fn server_cli_accepts_local_and_remote_http_listeners_and_locks_its_state() {
     for listen in ["127.0.0.1:0", "0.0.0.0:0"] {
-        check_listener(listen, false, false, false);
-        check_listener(listen, true, false, false);
+        check_listener(listen, false, false);
+        check_listener(listen, true, false);
     }
 }

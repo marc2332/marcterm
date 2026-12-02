@@ -5,7 +5,6 @@ mod control;
 pub mod github;
 pub mod keys;
 pub mod local;
-mod plugins;
 mod resume;
 pub mod sessions;
 pub mod storage;

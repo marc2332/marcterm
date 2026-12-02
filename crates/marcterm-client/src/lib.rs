@@ -34,13 +34,6 @@ pub struct SessionInfo {
 
 pub use marcterm_protocol::WorkspaceSessionInfo;
 
-#[derive(Clone, Debug, PartialEq, Deserialize)]
-pub struct PluginInfo {
-    pub id: String,
-    #[serde(default)]
-    pub version: Option<String>,
-}
-
 #[derive(Clone, Debug, Deserialize)]
 pub struct WorkspaceLayout {
     pub revision: u64,
@@ -258,10 +251,6 @@ impl Connection {
             return Err("Server identity changed during login".into());
         }
         Ok(connection)
-    }
-
-    pub async fn plugins(&self) -> Result<Vec<PluginInfo>, String> {
-        self.get("/api/plugins").await
     }
 
     pub fn server_id(&self) -> &str {

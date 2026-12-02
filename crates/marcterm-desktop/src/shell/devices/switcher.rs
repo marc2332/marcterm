@@ -251,7 +251,7 @@ impl Component for DevicePicker {
 fn menu_row(icon: SvgViewer, title: String, selected: bool, titlebar: bool) -> Rect {
     rect()
         .width(Size::fill())
-        .maybe(!titlebar, |el| el.min_height(Size::px(24.)))
+        .maybe(!titlebar, |el| el.height(Size::px(24.)))
         .horizontal()
         .content(Content::flex())
         .cross_align(Alignment::Center)

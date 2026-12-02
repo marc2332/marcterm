@@ -10,7 +10,6 @@ publish = false
 [dependencies]
 marcterm-protocol.workspace = true
 marcterm-session.workspace = true
-marcterm-vm.workspace = true
 clap.workspace = true
 marcterm-projects = { workspace = true, features = ["host"] }
 serde = { workspace = true, features = ["rc"] }

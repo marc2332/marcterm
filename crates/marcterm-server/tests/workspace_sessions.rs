@@ -239,14 +239,8 @@ async fn sessions_isolate_layouts_files_and_terminal_ownership_and_survive_resta
     assert_eq!(renamed["name"], "Release work");
     state.shutdown().await;
 
-    let plugins = directory.path().join("plugins");
-    std::fs::create_dir(&plugins).unwrap();
-    std::fs::write(plugins.join("init.lua"), "return { plugins = {} }\n").unwrap();
     let restarted = ServerState::new(Auth::new(directory.path().into()), random_id());
-    restarted
-        .initialize_plugins(Some(plugins), None)
-        .await
-        .unwrap();
+    restarted.restore_workspaces().await.unwrap();
     let application = router(restarted.clone());
     let token = login(&application, &secret).await;
     let (_, sessions) = call(
@@ -305,12 +299,30 @@ async fn sessions_isolate_layouts_files_and_terminal_ownership_and_survive_resta
     .await;
     assert_eq!(files["projects.json"], json!(["work-project"]));
 
-    let terminal_id = terminals[0]["id"].as_str().unwrap();
+    let restored_id = terminals[0]["id"].as_str().unwrap();
+    assert_ne!(restored_id, terminal_id);
+    let restore = || {
+        call(
+            &application,
+            &token,
+            Some(&ids[0]),
+            "POST",
+            "/api/sessions",
+            json!({"restore_session_id": terminal_id}),
+        )
+    };
+    let (first, second) = tokio::join!(restore(), restore());
+    for (status, body) in [first, second] {
+        assert_eq!(status, StatusCode::CREATED);
+        assert_eq!(body["id"], restored_id);
+    }
+    assert_eq!(restarted.sessions.lock().await.len(), 1);
+
     let terminal = restarted
         .sessions
         .lock()
         .await
-        .get(terminal_id)
+        .get(restored_id)
         .cloned()
         .unwrap();
     let (status, _) = call(
@@ -323,7 +335,7 @@ async fn sessions_isolate_layouts_files_and_terminal_ownership_and_survive_resta
     )
     .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
-    assert!(!restarted.sessions.lock().await.contains_key(terminal_id));
+    assert!(!restarted.sessions.lock().await.contains_key(restored_id));
     tokio::time::timeout(std::time::Duration::from_secs(5), async {
         while !terminal.info().unwrap().exited {
             tokio::task::yield_now().await;
@@ -351,7 +363,7 @@ async fn sessions_isolate_layouts_files_and_terminal_ownership_and_survive_resta
     restarted.shutdown().await;
 
     let restarted = ServerState::new(Auth::new(directory.path().into()), random_id());
-    restarted.initialize_plugins(None, None).await.unwrap();
+    restarted.restore_workspaces().await.unwrap();
     let application = router(restarted.clone());
     let token = login(&application, &secret).await;
     let (_, sessions) = call(
@@ -366,6 +378,73 @@ async fn sessions_isolate_layouts_files_and_terminal_ownership_and_survive_resta
     assert_eq!(sessions.as_array().unwrap().len(), 1);
     assert_eq!(sessions[0]["id"], ids[1]);
     restarted.shutdown().await;
+}
+
+#[tokio::test]
+async fn corrupt_workspace_layout_prevents_startup_without_overwriting_it() {
+    let directory = tempfile::tempdir().unwrap();
+    let state = ServerState::new(Auth::new(directory.path().into()), random_id());
+    let session = state
+        .create_workspace_session("Corrupt test")
+        .await
+        .unwrap();
+    let layout = directory
+        .path()
+        .join("session-workspaces")
+        .join(session.id)
+        .join("layout.json");
+    std::fs::write(&layout, "broken").unwrap();
+
+    let restarted = ServerState::new(Auth::new(directory.path().into()), random_id());
+    assert!(restarted.restore_workspaces().await.is_err());
+    assert_eq!(std::fs::read_to_string(layout).unwrap(), "broken");
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn failed_layout_commit_cleans_up_the_uncommitted_terminal() {
+    let directory = tempfile::tempdir().unwrap();
+    let (_, secret) = ApiKeys::new(directory.path().into())
+        .create("Layout commit test")
+        .unwrap();
+    let state = ServerState::new(Auth::new(directory.path().into()), random_id());
+    let session = state
+        .create_workspace_session("Layout commit test")
+        .await
+        .unwrap();
+    std::fs::create_dir(
+        directory
+            .path()
+            .join("session-workspaces")
+            .join(&session.id)
+            .join("layout.json"),
+    )
+    .unwrap();
+    let application = router(state.clone());
+    let token = login(&application, &secret).await;
+    let (status, _) = call(
+        &application,
+        &token,
+        Some(&session.id),
+        "POST",
+        "/api/sessions",
+        json!({"command": ["/bin/sh"]}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert!(state.sessions.lock().await.is_empty());
+    let (status, terminals) = call(
+        &application,
+        &token,
+        Some(&session.id),
+        "GET",
+        "/api/sessions",
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(terminals, json!([]));
+    state.shutdown().await;
 }
 
 #[tokio::test]

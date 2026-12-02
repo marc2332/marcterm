@@ -14,7 +14,6 @@ impl Component for Settings {
     fn render(&self) -> impl IntoElement {
         let links = rect().width(Size::fill()).spacing(4.).children(
             [
-                (Route::Plugins, "Plugins", lucide::puzzle()),
                 (Route::Metrics, "Metrics", lucide::activity()),
                 (Route::About, "About", lucide::info()),
             ]

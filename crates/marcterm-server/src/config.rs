@@ -11,7 +11,6 @@ pub struct ServerConfig {
     pub listen: SocketAddr,
     pub data_dir: Option<PathBuf>,
     pub shell: Option<String>,
-    pub plugins_dir: Option<PathBuf>,
     pub resume: ResumeConfig,
 }
 
@@ -21,7 +20,6 @@ impl Default for ServerConfig {
             listen: SocketAddr::from(([127, 0, 0, 1], 8787)),
             data_dir: None,
             shell: None,
-            plugins_dir: None,
             resume: ResumeConfig::default(),
         }
     }
@@ -44,16 +42,8 @@ impl ServerConfig {
             }
             Err(error) => return Err(format!("Cannot read {}: {error}", config_path.display())),
         };
-        let mut config: Self = toml::from_str(&contents)
+        let config = toml::from_str(&contents)
             .map_err(|error| format!("Cannot parse {}: {error}", config_path.display()))?;
-        if let Some(directory) = &mut config.plugins_dir
-            && directory.is_relative()
-        {
-            *directory = config_path
-                .parent()
-                .unwrap_or_else(|| Path::new("."))
-                .join(&directory);
-        }
 
         tracing::info!(path = %config_path.display(), "Loaded server config");
         Ok(config)
