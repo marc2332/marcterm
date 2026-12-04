@@ -459,6 +459,20 @@ fn sidebar_opens_add_project_and_settings() {
     sidebar.click_action("Settings");
     sidebar.wait_for(|sidebar| sidebar.label_exists("Metrics overlays are unavailable."));
     sidebar.0.poll_n(Duration::from_millis(16), 20);
+
+    let dialog = sidebar
+        .0
+        .find(|node, element| {
+            (element.accessibility().builder.role() == AccessibilityRole::Dialog
+                && node.is_visible())
+            .then(|| node.layout().area)
+        })
+        .expect("Missing settings dialog");
+    let navigation = sidebar.action_area("Settings navigation");
+    assert_eq!(navigation.min_x(), dialog.min_x());
+    assert_eq!(navigation.min_y(), dialog.min_y());
+    assert_eq!(navigation.max_y(), dialog.max_y());
+
     sidebar.click_action("About");
     sidebar.wait_for(|sidebar| sidebar.label_exists("Copy config path"));
     assert!(sidebar.label_exists(&format!("Version {}", env!("CARGO_PKG_VERSION"))));

@@ -67,11 +67,16 @@ struct SettingsView;
 impl Component for SettingsView {
     fn render(&self) -> impl IntoElement {
         let mut page = use_state(|| SettingsSection::Metrics);
+        let popup_theme = get_theme!(&None, PopupThemePreference, "popup");
+
+        let popup_radius = popup_theme.corner_radius;
+        let sidebar_radius =
+            CornerRadius::new(popup_radius.top_left(), 0., 0., popup_radius.bottom_left())
+                .with_smoothing(popup_radius.smoothing());
 
         rect()
             .width(Size::fill())
             .height(Size::flex(1.))
-            .margin((32., 0., 0., 0.))
             .horizontal()
             .content(Content::flex())
             .child(
@@ -81,6 +86,8 @@ impl Component for SettingsView {
                     .height(Size::fill())
                     .padding((10., 8.))
                     .spacing(6.)
+                    .theme_background()
+                    .corner_radius(sidebar_radius)
                     .children(
                         [
                             (SettingsSection::Metrics, "Metrics", lucide::activity()),
@@ -115,6 +122,7 @@ impl Component for SettingsView {
                 ScrollView::new()
                     .width(Size::flex(1.))
                     .height(Size::fill())
+                    .margin((32., 0., 0., 0.))
                     .child(
                         rect()
                             .width(Size::fill())
