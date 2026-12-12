@@ -242,8 +242,17 @@ impl Component for WorktreeRow {
         let open_menu: EventHandler<bool> = {
             let is_main = self.is_main;
             (move |from_down: bool| {
+                let separator_color = theme.peek().color(ColorRole::Border);
+
                 show_sidebar_menu(
-                    worktree_menu(radio, project_id, &worktree, is_main, tab_id),
+                    worktree_menu(
+                        radio,
+                        project_id,
+                        &worktree,
+                        is_main,
+                        tab_id,
+                        separator_color,
+                    ),
                     from_down,
                 )
             })

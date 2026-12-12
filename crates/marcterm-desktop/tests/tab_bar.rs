@@ -651,6 +651,79 @@ fn dirty_worktree_archive_can_be_cancelled_without_removing_files() {
 }
 
 #[test]
+fn worktree_menu_moves_and_removes_worktrees_from_groups() {
+    let fixture = ArchiveFixture::new();
+    let _runtime_guard = fixture.runtime.enter();
+    let mut sidebar = fixture.launch();
+    sidebar.0.poll_n(Duration::from_millis(16), 40);
+    sidebar.open_menu(sidebar.worktree_point("recent"));
+    sidebar.click_label("New group");
+    sidebar.wait_for(|sidebar| sidebar.label_exists("Group"));
+    sidebar.0.poll_n(Duration::from_millis(16), 40);
+
+    let group_header = sidebar.label_point("Group");
+    sidebar.open_menu(sidebar.worktree_point("three"));
+    let menu_labels = [
+        "Copy path",
+        "Open in GitHub",
+        "New group",
+        "Move to group",
+        "Archive",
+    ];
+    assert!(
+        menu_labels
+            .windows(2)
+            .all(|pair| { sidebar.label_point(pair[0]).y < sidebar.label_point(pair[1]).y })
+    );
+
+    sidebar.hover_label("Move to group");
+    let group_destination = sidebar
+        .0
+        .find(|node, element| {
+            Label::try_downcast(element)
+                .filter(|label| label.text == "Group" && node.is_visible())
+                .map(|_| node.layout().area.center().to_f64())
+                .filter(|point| *point != group_header)
+        })
+        .expect("Missing Group destination in Move to group");
+    sidebar.0.click_cursor(group_destination);
+    sidebar.0.sync_and_update();
+    sidebar.wait_for(|_| {
+        fixture.groups()
+            == serde_json::json!([
+                {"name": "Group", "worktrees": ["recent", "three"], "collapsed": false}
+            ])
+    });
+    sidebar.0.poll_n(Duration::from_millis(16), 40);
+
+    let group_header = sidebar.label_point("Group");
+    sidebar.open_menu(sidebar.worktree_point("three"));
+    let remove = sidebar.label_point("Remove from group");
+    assert!(sidebar.label_point("Open in GitHub").y < remove.y);
+    assert!(remove.y < sidebar.label_point("New group").y);
+    sidebar.hover_label("Move to group");
+    assert!(
+        sidebar
+            .0
+            .find(|node, element| {
+                Label::try_downcast(element)
+                    .filter(|label| label.text == "Group" && node.is_visible())
+                    .map(|_| node.layout().area.center().to_f64())
+                    .filter(|point| *point != group_header)
+            })
+            .is_some()
+    );
+
+    sidebar.click_label("Remove from group");
+    sidebar.wait_for(|_| {
+        fixture.groups()
+            == serde_json::json!([
+                {"name": "Group", "worktrees": ["recent"], "collapsed": false}
+            ])
+    });
+}
+
+#[test]
 fn dropping_worktrees_on_rows_updates_persisted_group_membership() {
     let fixture = ArchiveFixture::new();
     let _runtime_guard = fixture.runtime.enter();

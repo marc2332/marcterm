@@ -247,7 +247,7 @@ fn drag_chip(icon: Option<SvgViewer>, text: String) -> Rect {
             .child(
                 label()
                     .text(text)
-                    .body()
+                    .theme_font_size(TextRole::Control)
                     .color((230, 230, 230))
                     .max_lines(1)
                     .text_overflow(TextOverflow::Ellipsis),

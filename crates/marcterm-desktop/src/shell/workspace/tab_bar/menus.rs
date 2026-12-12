@@ -6,9 +6,9 @@ use freya::prelude::*;
 use marcterm_projects::Worktree;
 
 use freya::radio::RadioAsyncReducer;
-use marcterm_ui::state::{AppAction, AppRadio, ArchiveWorktrees, Modal, ProjectId, TabId};
+use marcterm_ui::state::{AppAction, AppRadio, ArchiveWorktrees, Modal, Project, ProjectId, TabId};
 
-use crate::shell::chrome::menu::{menu_item, menu_label};
+use crate::shell::chrome::menu::{menu_item, menu_label, menu_separator};
 
 pub(crate) fn copy_path_item(path: PathBuf) -> MenuButton {
     let on_copy_path = move || {
@@ -128,37 +128,76 @@ pub(crate) fn project_menu(mut radio: AppRadio, id: ProjectId) -> Menu {
         ))
 }
 
+fn move_worktree_menu(mut radio: AppRadio, project: &Project, name: &str) -> SubMenu {
+    let project_id = project.id;
+    let current_group = project.group_of(name);
+
+    SubMenu::new()
+        .label(menu_label(
+            SvgViewer::new(lucide::folder()),
+            "Move to group",
+        ))
+        .children(project.groups.iter().enumerate().map(|(index, group)| {
+            let name = name.to_owned();
+            let group_name = group.name.clone();
+            let on_move = move || {
+                if current_group != Some(index) {
+                    radio.async_apply(AppAction::AddWorktreeToGroup {
+                        project: project_id,
+                        group: group_name.clone(),
+                        name: name.clone(),
+                    });
+                }
+            };
+
+            menu_item(
+                SvgViewer::new(lucide::folder()),
+                group.name.as_str(),
+                on_move,
+            )
+        }))
+}
+
 pub(crate) fn worktree_menu(
     mut radio: AppRadio,
     project_id: ProjectId,
     worktree: &Worktree,
     is_main: bool,
     tab_id: Option<TabId>,
+    separator_color: Color,
 ) -> Menu {
-    let in_group = radio
-        .read()
-        .project(project_id)
-        .is_some_and(|project| project.group_of(&worktree.name).is_some());
+    let state = radio.read();
+    let project = state.project(project_id).filter(|_| !is_main);
+    let in_group = project.is_some_and(|project| project.group_of(&worktree.name).is_some());
+
     Menu::new()
         .child(copy_path_item(worktree.path.clone()))
         .map(worktree.pull_request.as_ref(), |el, pull_request| {
             let url = pull_request.url.clone();
-            let on_open_on_github = move || {
+            let on_open_in_github = move || {
                 Platform::get().open_url(url.clone());
             };
 
             el.child(menu_item(
                 SvgViewer::new(lucide::external_link()),
-                "Open on GitHub",
-                on_open_on_github,
+                "Open in GitHub",
+                on_open_in_github,
             ))
         })
-        .map(tab_id, |el, tab_id| {
-            let on_sleep = move || {
-                radio.async_apply(AppAction::CloseTab { tab_id });
+        .maybe(in_group, |el| {
+            let name = worktree.name.clone();
+            let on_remove = move || {
+                radio.async_apply(AppAction::RemoveWorktreeFromGroup {
+                    project: project_id,
+                    name: name.clone(),
+                });
             };
 
-            el.child(menu_item(SvgViewer::new(lucide::moon()), "Sleep", on_sleep))
+            el.child(menu_item(
+                SvgViewer::new(lucide::folder_minus()),
+                "Remove from group",
+                on_remove,
+            ))
         })
         .maybe(!is_main, |el| {
             let on_new_group = {
@@ -171,26 +210,26 @@ pub(crate) fn worktree_menu(
                 }
             };
 
-            el.maybe(in_group, |el| {
-                let name = worktree.name.clone();
-                let on_remove_from_group = move || {
-                    radio.async_apply(AppAction::RemoveWorktreeFromGroup {
-                        project: project_id,
-                        name: name.clone(),
-                    });
-                };
-
-                el.child(menu_item(
-                    SvgViewer::new(lucide::folder_minus()),
-                    "Remove from group",
-                    on_remove_from_group,
+            el.child(menu_separator(separator_color))
+                .child(menu_item(
+                    SvgViewer::new(lucide::folder_plus()),
+                    "New group",
+                    on_new_group,
                 ))
-            })
-            .child(menu_item(
-                SvgViewer::new(lucide::folder_plus()),
-                "New group",
-                on_new_group,
-            ))
+                .map(
+                    project.filter(|project| !project.groups.is_empty()),
+                    |el, project| el.child(move_worktree_menu(radio, project, &worktree.name)),
+                )
+        })
+        .maybe(!is_main || tab_id.is_some(), |el| {
+            el.child(menu_separator(separator_color))
+        })
+        .map(tab_id, |el, tab_id| {
+            let on_sleep = move || {
+                radio.async_apply(AppAction::CloseTab { tab_id });
+            };
+
+            el.child(menu_item(SvgViewer::new(lucide::moon()), "Sleep", on_sleep))
         })
         .maybe(!is_main, |el| {
             let path = worktree.path.clone();
