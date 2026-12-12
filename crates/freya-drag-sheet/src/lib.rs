@@ -63,7 +63,8 @@ impl ComponentOwned for SnapReveal {
         let on_pointer_down = move |event: Event<PointerEventData>| {
             let mut active = drag.peek().clone();
             if active.swipe.begin(&event) {
-                active.scroll_origin = header_scroll.map_or(0., |scroll| scroll.position().x);
+                active.scroll_origin =
+                    header_scroll.map_or(0., |scroll| scroll.position().peek().x);
                 active.start_offset = animation.peek().value();
                 offset.set_if_modified(active.start_offset);
                 drag.set(active);
