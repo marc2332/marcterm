@@ -23,7 +23,7 @@ freya-gestures.workspace = true
 freya-metrics-plugin.workspace = true
 freya-android-host.workspace = true
 tokio = { version = "1", features = ["rt-multi-thread", "net", "time"] }
-winit = { version = "=0.31.0-beta.4", default-features = false, features = ["android-native-activity"] }
+winit = { version = "=0.31.0-beta.5", default-features = false, features = ["android-native-activity"] }
 
 [dev-dependencies]
 axum = "0.8"
