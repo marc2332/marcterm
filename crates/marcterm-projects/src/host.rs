@@ -16,11 +16,6 @@ fn git_error(error: impl std::fmt::Display) -> String {
     error.to_string()
 }
 
-/// The main worktree first, then every linked worktree git knows about.
-fn worktree_entries(main: &Path) -> Result<Vec<Worktree>> {
-    ProjectRepository::open(main)?.worktrees()
-}
-
 /// Resolve a project from any path inside a git repository or a marcgit root.
 pub fn detect_project(path: &Path) -> Result<ProjectInfo> {
     if path.join("trunk").join(".git").exists() {
@@ -65,7 +60,7 @@ pub async fn list_worktrees(
     let (mut worktrees, commit_times, skip_diffs) = unblock(move || {
         let discovery_started = Instant::now();
         tracing::info!(main = %main.display(), "Worktree discovery started");
-        let worktrees = worktree_entries(&main)?;
+        let worktrees = ProjectRepository::open(&main)?.worktrees()?;
         tracing::info!(main = %main.display(), count = worktrees.len(), elapsed_ms = discovery_started.elapsed().as_millis() as u64, "Worktree discovery finished");
 
         let commits_started = Instant::now();

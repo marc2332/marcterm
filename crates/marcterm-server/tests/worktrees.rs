@@ -187,6 +187,33 @@ impl Fixture {
 }
 
 #[tokio::test]
+async fn listing_omits_prunable_worktrees_without_removing_their_registration() {
+    let fixture = Fixture::new().await;
+    let missing = fixture.worktree("missing");
+    let locked = fixture.worktree("locked");
+    Fixture::git(
+        &fixture.main,
+        &["worktree", "lock", locked.to_str().unwrap()],
+    );
+    std::fs::remove_dir_all(&missing).unwrap();
+
+    let (status, listing) = fixture
+        .call("/api/projects/worktrees", json!({"main": fixture.main}))
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(listing.as_array().unwrap().len(), 2);
+    assert_eq!(listing[0]["path"], json!(fixture.main));
+    assert_eq!(listing[1]["path"], json!(locked));
+
+    let registered = Fixture::git(&fixture.main, &["worktree", "list", "--porcelain"]);
+    assert!(
+        registered
+            .lines()
+            .any(|line| line == format!("worktree {}", missing.display()))
+    );
+}
+
+#[tokio::test]
 async fn archive_requires_confirmation_preserves_branches_and_supports_recreation() {
     let fixture = Fixture::new().await;
     let clean = fixture.worktree("clean");

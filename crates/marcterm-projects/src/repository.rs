@@ -29,7 +29,7 @@ impl ProjectRepository {
             .list()
             .map_err(|error| error.to_string())?
             .into_iter()
-            .filter(|worktree| !worktree.bare)
+            .filter(|worktree| !worktree.bare && !worktree.prunable)
             .map(|worktree| Worktree {
                 is_main: worktree.path == self.main,
                 branch: worktree.branch,
