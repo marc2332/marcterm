@@ -280,9 +280,11 @@ async fn archive_requires_confirmation_preserves_branches_and_supports_recreatio
 }
 
 #[tokio::test]
-async fn first_listing_discovers_worktrees_then_clients_share_background_diffs() {
+async fn clients_share_background_metadata_and_keep_it_after_archive() {
     let mut fixture = Fixture::new().await;
     let topic = fixture.worktree("topic");
+    let clean = fixture.worktree("a-clean");
+    let archived = fixture.worktree("archive");
     std::fs::write(topic.join("change.txt"), "first line\n").unwrap();
     let request = json!({"main": fixture.main});
 
@@ -290,8 +292,8 @@ async fn first_listing_discovers_worktrees_then_clients_share_background_diffs()
         .call("/api/projects/worktrees", request.clone())
         .await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(first[1]["path"], json!(topic));
-    assert!(first[1]["diff"].is_null());
+    assert_eq!(first[3]["path"], json!(topic));
+    assert!(first[3]["diff"].is_null());
 
     let (url, server) = fixture.serve().await;
     let mut subscriber = fixture.control(&url).await;
@@ -316,9 +318,13 @@ async fn first_listing_discovers_worktrees_then_clients_share_background_diffs()
         .await;
     fixture.workspace = workspace["id"].as_str().unwrap().to_string();
     std::fs::write(topic.join("change.txt"), "first line\nsecond line\n").unwrap();
-    let (status, shared) = fixture.call("/api/projects/worktrees", request).await;
+    let (status, shared) = fixture
+        .call("/api/projects/worktrees", request.clone())
+        .await;
     assert_eq!(status, StatusCode::OK);
+    assert_eq!(shared[1]["path"], json!(topic));
     assert_eq!(shared[1]["diff"], json!({"added": 1, "removed": 0}));
+    assert!(!shared[1]["last_commit"].is_null());
 
     let (status, filtered) = fixture
         .call(
@@ -328,7 +334,42 @@ async fn first_listing_discovers_worktrees_then_clients_share_background_diffs()
         .await;
     assert_eq!(status, StatusCode::OK);
     assert!(!filtered[0]["diff"].is_null());
-    assert!(filtered[1]["diff"].is_null());
+    assert!(
+        filtered
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|worktree| { worktree["path"] == json!(topic) && worktree["diff"].is_null() })
+    );
+
+    let other = fixture.directory.path().join("other");
+    std::fs::create_dir(&other).unwrap();
+    Fixture::git(&other, &["init", "-q", "-b", "main"]);
+    subscriber.watch(&other).await;
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while subscriber.changes().await != [other.clone()] {}
+    })
+    .await
+    .expect("subscription did not switch repositories");
+
+    let (status, outcome) = fixture
+        .call(
+            "/api/projects/archive",
+            json!({"main": fixture.main, "worktrees": [archived]}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        outcome,
+        json!({"status": "completed", "worktrees": [archived]})
+    );
+
+    let (status, listing) = fixture.call("/api/projects/worktrees", request).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(listing.as_array().unwrap().len(), 3);
+    assert_eq!(listing[1], shared[1]);
+    assert_eq!(listing[2]["path"], json!(clean));
+
     fixture.state.shutdown().await;
     server.abort();
 }

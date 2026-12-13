@@ -19,16 +19,45 @@ pub(crate) struct WorktreeCache {
     changes: watch::Sender<()>,
 }
 
-type Snapshot = Arc<OnceCell<Mutex<Vec<Worktree>>>>;
+#[derive(Default)]
+struct Snapshot {
+    discovered: OnceCell<()>,
+    worktrees: Mutex<Vec<Worktree>>,
+}
+
+impl Snapshot {
+    async fn replace(&self, mut worktrees: Vec<Worktree>, keep_commit_times: bool) -> bool {
+        let mut previous = self.worktrees.lock().await;
+        let by_path: HashMap<_, _> = previous.iter().map(|tree| (&tree.path, tree)).collect();
+        for tree in &mut worktrees {
+            if let Some(old) = by_path
+                .get(&tree.path)
+                .filter(|old| old.branch == tree.branch)
+            {
+                tree.diff = old.diff;
+                tree.pull_request.clone_from(&old.pull_request);
+                if keep_commit_times {
+                    tree.last_commit = old.last_commit;
+                }
+            }
+        }
+
+        if *previous == worktrees {
+            return false;
+        }
+        *previous = worktrees;
+        true
+    }
+}
 
 struct RefreshJob {
     main: PathBuf,
-    snapshot: Snapshot,
+    snapshot: Arc<Snapshot>,
     pull_requests: bool,
 }
 
 struct RepositoryEntry {
-    snapshot: Snapshot,
+    snapshot: Arc<Snapshot>,
     last_used: Instant,
     last_pr_refresh: Option<Instant>,
     refresh_requested: bool,
@@ -97,7 +126,8 @@ impl WorktreeCache {
             entry.snapshot.clone()
         };
 
-        let worktrees = snapshot
+        snapshot
+            .discovered
             .get_or_try_init(|| async {
                 let permit = self
                     .discovery
@@ -112,13 +142,12 @@ impl WorktreeCache {
                 .await
                 .map_err(ApiError::internal)?
                 .map_err(ApiError::bad_request)?;
-                Ok::<_, ApiError>(Mutex::new(worktrees))
+                snapshot.replace(worktrees, true).await;
+                Ok::<_, ApiError>(())
             })
-            .await?
-            .lock()
-            .await
-            .clone();
-        Ok(worktrees)
+            .await?;
+
+        Ok(snapshot.worktrees.lock().await.clone())
     }
 
     fn entry(
@@ -173,7 +202,11 @@ impl WorktreeCache {
     pub(super) async fn invalidate(&self, main: &Path) {
         let mut repositories = self.repositories.lock().await;
         if let Some(entry) = repositories.get_mut(main) {
-            entry.snapshot = Arc::default();
+            let worktrees = entry.snapshot.worktrees.lock().await.clone();
+            entry.snapshot = Arc::new(Snapshot {
+                discovered: OnceCell::new(),
+                worktrees: Mutex::new(worktrees),
+            });
             entry.last_pr_refresh = None;
             entry.refresh_requested = true;
             entry.changes.send_replace(());
@@ -288,34 +321,15 @@ impl RefreshJob {
         };
         worktrees.sort_unstable_by(|left, right| left.path.cmp(&right.path));
 
-        let mut initialized = false;
-        let snapshot = self
-            .snapshot
+        let mut discovered = false;
+        self.snapshot
+            .discovered
             .get_or_init(|| async {
-                initialized = true;
-                Mutex::new(worktrees.clone())
+                self.snapshot.replace(worktrees.clone(), false).await;
+                discovered = true;
             })
             .await;
-        let changed = {
-            let mut previous = snapshot.lock().await;
-            let by_path: HashMap<_, _> = previous.iter().map(|tree| (&tree.path, tree)).collect();
-            for tree in &mut worktrees {
-                if let Some(old) = by_path
-                    .get(&tree.path)
-                    .filter(|old| old.branch == tree.branch)
-                {
-                    tree.diff = old.diff;
-                    tree.pull_request.clone_from(&old.pull_request);
-                }
-            }
-            if *previous == worktrees {
-                initialized
-            } else {
-                previous.clone_from(&worktrees);
-                true
-            }
-        };
-        if changed {
+        if discovered || self.snapshot.replace(worktrees.clone(), false).await {
             self.notify(cache).await;
         }
 
@@ -323,7 +337,7 @@ impl RefreshJob {
             let mut updated = worktrees.clone();
             Worktree::refresh_diffs(&mut updated, &[]).await;
             let changed = {
-                let mut snapshot = snapshot.lock().await;
+                let mut snapshot = self.snapshot.worktrees.lock().await;
                 snapshot
                     .iter_mut()
                     .zip(updated)
@@ -348,7 +362,7 @@ impl RefreshJob {
                 let mut updated = worktrees.clone();
                 pull_requests.apply(&self.main, &mut updated, result).await;
                 let changed = {
-                    let mut snapshot = snapshot.lock().await;
+                    let mut snapshot = self.snapshot.worktrees.lock().await;
                     snapshot
                         .iter_mut()
                         .zip(updated)
