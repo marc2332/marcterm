@@ -28,6 +28,10 @@ stop-dev-server:
     @echo "Stopping debug local servers ends all their terminal sessions."
     @pkill -INT -f '/debug/marcterm --run-local-server$' || test "$?" -eq 1
 
+stop-local-server:
+    @echo "Stopping the local Marcterm server ends all its terminal sessions."
+    @pkill -INT -u "$(id -u)" -f '^(/[^ ]*/)?marcterm --run-local-server$' || test "$?" -eq 1
+
 server *arguments:
     cargo run --locked --package marcterm-server -- {{arguments}}
 
