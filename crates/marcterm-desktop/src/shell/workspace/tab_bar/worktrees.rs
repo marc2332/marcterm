@@ -221,9 +221,9 @@ impl Component for WorktreeRow {
             Color::TRANSPARENT
         };
         let text_color: Color = if is_active {
-            (230, 230, 230).into()
+            Color::WHITE
         } else if is_open {
-            (170, 170, 170).into()
+            theme.read().color(ColorRole::TextPrimary)
         } else {
             (110, 110, 110).into()
         };
@@ -267,27 +267,22 @@ impl Component for WorktreeRow {
         };
 
         let content = if self.compact {
-            rect()
-                .expanded()
-                .center()
-                .child(match tab {
-                    Some(tab) => label()
-                        .text(format!("{}", tab.index + 1))
-                        .body()
-                        .max_lines(1)
-                        .into_element(),
-                    None => icon
-                        .width(Size::px(14.))
-                        .height(Size::px(14.))
-                        .into_element(),
-                })
-                .into_element()
+            rect().expanded().center().child(match tab {
+                Some(tab) => label()
+                    .text(format!("{}", tab.index + 1))
+                    .body()
+                    .max_lines(1)
+                    .into_element(),
+                None => icon
+                    .width(Size::px(14.))
+                    .height(Size::px(14.))
+                    .into_element(),
+            })
         } else {
             rect()
                 .width(Size::fill())
                 .padding((0., 0., 0., 6.))
                 .child(self.content.clone())
-                .into_element()
         };
 
         let indent = if self.in_group && !self.compact {
@@ -323,7 +318,7 @@ impl Component for WorktreeRow {
                         .on_press(on_press)
                         .ripple()
                         .color((230, 230, 230))
-                        .child(content),
+                        .child(content.maybe(!is_open, |el| el.opacity(0.8))),
                 ),
             )
     }
