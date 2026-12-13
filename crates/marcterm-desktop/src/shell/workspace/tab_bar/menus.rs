@@ -94,7 +94,7 @@ fn archive_worktrees_menu(radio: AppRadio, id: ProjectId) -> SubMenu {
         )
 }
 
-pub(crate) fn project_menu(mut radio: AppRadio, id: ProjectId) -> Menu {
+pub(crate) fn project_menu(mut radio: AppRadio, id: ProjectId, separator_color: Color) -> Menu {
     let root = radio.read().project(id).map(|project| project.root.clone());
     let on_close_project = move || {
         radio.write().modal = Some(Modal::ConfirmCloseProject(id));
@@ -121,6 +121,7 @@ pub(crate) fn project_menu(mut radio: AppRadio, id: ProjectId) -> Menu {
             on_sleep_old_worktrees,
         ))
         .child(archive_worktrees_menu(radio, id))
+        .child(menu_separator(separator_color))
         .child(menu_item(
             SvgViewer::new(lucide::x()),
             "Close project",

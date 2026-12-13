@@ -51,6 +51,7 @@ impl Component for ProjectHeader {
         let only_active = self.only_active;
         let mut radio = use_radio(AppChannel::Tabs);
         let mut hovered = use_state(|| false);
+        let theme = use_theme();
         let hovering = *hovered.read();
 
         let chevron = if self.collapsed {
@@ -126,17 +127,23 @@ impl Component for ProjectHeader {
                 })
         };
 
+        let open_menu = move |from_down| {
+            let separator_color = theme.peek().color(ColorRole::Border);
+
+            show_sidebar_menu(project_menu(radio, id, separator_color), from_down);
+        };
+
         let on_pointer_down = move |e: Event<PointerEventData>| {
             if let PointerEventData::Mouse(mouse) = e.data()
                 && mouse.button == Some(MouseButton::Right)
             {
-                show_sidebar_menu(project_menu(radio, id), true)
+                open_menu(true);
             }
         };
 
         let on_press = move |_| radio.write().toggle_project_collapsed(id);
 
-        let on_long_press = move |_| show_sidebar_menu(project_menu(radio, id), false);
+        let on_long_press = move |_| open_menu(false);
 
         let on_pointer_over = move |_| hovered.set_if_modified(true);
 
