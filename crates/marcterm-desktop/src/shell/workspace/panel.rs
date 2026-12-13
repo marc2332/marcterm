@@ -116,6 +116,7 @@ impl ComponentOwned for Panel {
                                 }
 
                                 expanded_panel.set(Some((tab_id, panel_id)));
+                                panel_id.request_focus();
                             }
                         };
 

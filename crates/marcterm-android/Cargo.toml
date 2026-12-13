@@ -15,7 +15,6 @@ crate-type = ["cdylib", "rlib"]
 async-channel = "2"
 marcterm-ui = { workspace = true, default-features = false }
 freya.workspace = true
-marcterm-client.workspace = true
 freya-page.workspace = true
 freya-gestures.workspace = true
 
@@ -29,8 +28,8 @@ winit = { version = "=0.31.0-beta.5", default-features = false, features = ["and
 axum = "0.8"
 freya-testing.workspace = true
 keyring-core = "1"
+marcterm-client.workspace = true
 marcterm-secrets.workspace = true
 marcterm-server = { path = "../marcterm-server" }
-serde_json.workspace = true
 tempfile = "3"
 tokio = { version = "1", features = ["rt-multi-thread", "net", "time"] }

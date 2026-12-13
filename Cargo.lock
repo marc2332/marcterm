@@ -1939,15 +1939,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "freya-drag-sheet"
-version = "0.6.3"
-dependencies = [
- "freya",
- "freya-gestures",
- "freya-testing",
-]
-
-[[package]]
 name = "freya-edit"
 version = "0.6.0-alpha.4"
 source = "git+https://github.com/freya-rs/freya?rev=ae7c82d7637380afd94652e2d44c7e120e037233#ae7c82d7637380afd94652e2d44c7e120e037233"
@@ -4144,7 +4135,6 @@ dependencies = [
  "marcterm-secrets",
  "marcterm-server",
  "marcterm-ui",
- "serde_json",
  "tempfile",
  "tokio",
  "winit",
@@ -4176,7 +4166,6 @@ dependencies = [
  "async-channel",
  "async-io",
  "axum",
- "blocking",
  "clap",
  "dirs",
  "freya",
@@ -4196,7 +4185,6 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tokio",
- "tracing",
  "tracing-subscriber",
 ]
 
@@ -4283,7 +4271,6 @@ dependencies = [
  "rio-vt",
  "rustix 1.1.4",
  "serde",
- "serde_json",
  "sysinfo",
  "tempfile",
  "tokio",

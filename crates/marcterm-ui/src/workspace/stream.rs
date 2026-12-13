@@ -122,33 +122,14 @@ impl TerminalBackend for ServerPtyBackend {
     }
 }
 
-/// Creates or reconnects a terminal, recreating missing or exited server sessions.
-pub fn terminal(
-    backend: Rc<WorkspaceBackend>,
-    cwd: Option<PathBuf>,
-    existing: Option<String>,
-) -> Result<TerminalHandle, TerminalError> {
-    connect_terminal(backend, cwd, existing, true)
-}
-
-/// Attaches to an existing server session without recreating missing or exited PTYs.
-pub(crate) fn attach_terminal(
-    backend: Rc<WorkspaceBackend>,
-    cwd: Option<PathBuf>,
-    session_id: String,
-) -> Result<TerminalHandle, TerminalError> {
-    connect_terminal(backend, cwd, Some(session_id), false)
-}
-
-/// Creates a terminal handle and manages its server session, output, and connection status.
-fn connect_terminal(
+/// Creates a new terminal or attaches to an existing session without recreating it.
+pub(super) fn connect_terminal(
     workspace_backend: Rc<WorkspaceBackend>,
     cwd: Option<PathBuf>,
     existing: Option<String>,
-    recreate: bool,
 ) -> Result<TerminalHandle, TerminalError> {
     let id = TerminalId::new();
-    if !recreate && let Some(session_id) = &existing {
+    if let Some(session_id) = &existing {
         workspace_backend
             .metadata
             .borrow_mut()
@@ -197,37 +178,24 @@ fn connect_terminal(
         let result = {
             let connection = backend.connection.clone();
             async {
-                let create_connection = connection.clone();
-                let create_viewport = viewport.clone();
-                let create = |previous_session_id| async move {
+                let info = if let Some(existing) = existing {
+                    connection.session(&existing).await.map_err(String::from)?
+                } else {
                     measured_receiver
                         .recv()
                         .await
                         .map_err(|_| "Terminal closed before layout".to_owned())?;
 
-                    let (rows, columns) = create_viewport.get();
-                    create_connection
-                        .create_or_restore_session(
+                    let (rows, columns) = viewport.get();
+                    connection
+                        .create_session_with_size(
                             cwd.map(|path| path.to_string_lossy().into_owned()),
                             rows,
                             columns,
-                            previous_session_id,
                         )
-                        .await
+                        .await?
                 };
 
-                let info = if let Some(existing) = existing {
-                    match connection.session(&existing).await {
-                        Ok(info) if !recreate || !info.exited => info,
-                        Ok(_) => create(Some(existing)).await?,
-                        Err(error) if recreate && error.is_not_found() => {
-                            create(Some(existing)).await?
-                        }
-                        Err(error) => return Err(String::from(error)),
-                    }
-                } else {
-                    create(None).await?
-                };
                 let stream = connection.terminal(info.id.clone(), false).await?;
                 Ok((info, stream))
             }

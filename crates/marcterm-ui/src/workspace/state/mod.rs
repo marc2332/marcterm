@@ -24,9 +24,10 @@ use freya::terminal::*;
 use futures::FutureExt;
 use rio_vt::event::ProgressState;
 
-use crate::workspace::persistence::{ProjectPrefs, RecentProject};
+use crate::workspace::WorkspaceBackend;
+use crate::workspace::persistence::ProjectPrefs;
+use crate::workspace::stream::connect_terminal;
 use crate::workspace::terminal::events::PanelEvents;
-use crate::workspace::{WorkspaceBackend, attach_terminal};
 use marcterm_projects::{Branch, ProjectInfo, PullRequestStatus, Worktree};
 use marcterm_protocol::{WorkspaceLayout, WorkspacePanel};
 
@@ -143,21 +144,6 @@ impl AppState {
         }
     }
 
-    /// Move a project to another project's position in the sidebar.
-    pub fn move_project(&mut self, dragged: ProjectId, target: ProjectId) {
-        if dragged == target {
-            return;
-        }
-        let Some(from) = self.projects.iter().position(|p| p.id == dragged) else {
-            return;
-        };
-        let Some(to) = self.projects.iter().position(|p| p.id == target) else {
-            return;
-        };
-        let project = self.projects.remove(from);
-        self.projects.insert(to, project);
-    }
-
     pub(crate) fn archivable_worktrees(
         &self,
         id: ProjectId,
@@ -217,128 +203,11 @@ impl AppState {
         name
     }
 
-    /// Create a fresh tab group containing the tab, named uniquely in its container.
-    pub fn create_tab_group(&mut self, id: TabId) {
-        let Some(container) = self
-            .tabs
-            .iter()
-            .find(|tab| tab.id == id)
-            .map(|tab| tab.project)
-        else {
-            return;
-        };
-        let name = Self::unique_group_name(|name| {
-            self.tabs.iter().any(|tab| tab.in_group(container, name))
-        });
-        self.set_tab_group(id, Some(name));
-    }
-
-    /// Move the tab into `group` within its container, `None` leaves any group.
-    pub fn set_tab_group(&mut self, id: TabId, group: Option<String>) {
-        if let Some(tab) = self.tab_mut(id) {
-            tab.group = group;
-        }
-    }
-
-    pub fn rename_tab_group(&mut self, container: Option<ProjectId>, old: &str, new: String) {
-        if new.is_empty() || self.tabs.iter().any(|tab| tab.in_group(container, &new)) {
-            return;
-        }
-        for tab in self.tabs.iter_mut().filter(|tab| tab.project == container) {
-            if tab.group.as_deref() == Some(old) {
-                tab.group = Some(new.clone());
-            }
-        }
-        if self
-            .collapsed_tab_groups
-            .remove(&(container, old.to_string()))
-        {
-            self.collapsed_tab_groups.insert((container, new));
-        }
-    }
-
     pub fn toggle_tab_group(&mut self, container: Option<ProjectId>, name: &str) {
         let key = (container, name.to_string());
         if !self.collapsed_tab_groups.remove(&key) {
             self.collapsed_tab_groups.insert(key);
         }
-    }
-
-    /// File a tab into a group, right after its last member so the move animates.
-    pub fn append_tab_to_group(
-        &mut self,
-        tab_id: TabId,
-        container: Option<ProjectId>,
-        group_name: &str,
-    ) {
-        let Some(from_index) = self.tabs.iter().position(|tab| tab.id == tab_id) else {
-            return;
-        };
-        if self.tabs[from_index].worktree.is_some() {
-            return;
-        }
-        let active_id = self.active_tab().map(|tab| tab.id);
-        let mut tab = self.tabs.remove(from_index);
-        tab.project = container;
-        tab.group = Some(group_name.to_string());
-        let insert_at = self
-            .tabs
-            .iter()
-            .rposition(|other| other.in_group(container, group_name))
-            .map_or(self.tabs.len(), |position| position + 1);
-        self.tabs.insert(insert_at, tab);
-        self.restore_active(active_id);
-    }
-
-    /// Move a whole tab group so its members sit right before the target tab.
-    pub fn move_tab_group(&mut self, container: Option<ProjectId>, name: &str, target_id: TabId) {
-        let Some(target) = self.tab(target_id) else {
-            return;
-        };
-        let target_project = target.project;
-        let clashes = target_project != container
-            && self
-                .tabs
-                .iter()
-                .any(|tab| tab.in_group(target_project, name));
-        if target.in_group(container, name) || clashes {
-            return;
-        }
-        let active_id = self.active_tab().map(|tab| tab.id);
-        let (mut members, remaining): (Vec<Tab>, Vec<Tab>) = self
-            .tabs
-            .drain(..)
-            .partition(|tab| tab.in_group(container, name));
-        self.tabs = remaining;
-        for member in &mut members {
-            member.project = target_project;
-        }
-        let insert_at = self
-            .tabs
-            .iter()
-            .position(|tab| tab.id == target_id)
-            .unwrap_or(self.tabs.len());
-        self.tabs.splice(insert_at..insert_at, members);
-        if target_project != container
-            && self
-                .collapsed_tab_groups
-                .remove(&(container, name.to_string()))
-        {
-            self.collapsed_tab_groups
-                .insert((target_project, name.to_string()));
-        }
-        self.restore_active(active_id);
-    }
-
-    /// Delete a tab group, its members go back to the ungrouped list.
-    pub fn dissolve_tab_group(&mut self, container: Option<ProjectId>, name: &str) {
-        for tab in self.tabs.iter_mut() {
-            if tab.in_group(container, name) {
-                tab.group = None;
-            }
-        }
-        self.collapsed_tab_groups
-            .remove(&(container, name.to_string()));
     }
 
     /// Mutate a project's groups, dropping empty ones and persisting the result.
@@ -437,20 +306,6 @@ impl AppState {
         }
     }
 
-    /// Close the project's worktree tabs with no output for over an hour.
-    pub fn sleep_old_worktrees(&mut self, id: ProjectId) {
-        self.retain_tabs(|tab| {
-            tab.project != Some(id)
-                || tab.worktree.is_none()
-                || tab.last_output.elapsed() <= Duration::from_secs(3600)
-        });
-    }
-
-    /// Close every tab open on the given worktree.
-    pub fn close_tabs_in_worktree(&mut self, path: &Path) {
-        self.retain_tabs(|t| t.worktree.as_deref() != Some(path));
-    }
-
     pub fn branch_entries<'a>(&self, project: &'a Project) -> Vec<&'a Branch> {
         if !project.filtering {
             return Vec::new();
@@ -547,26 +402,6 @@ impl AppState {
         }
     }
 
-    /// Close a project and all of its tabs. Never touches the disk.
-    pub fn remove_project(&mut self, id: ProjectId) {
-        self.retain_tabs(|t| t.project != Some(id));
-        self.projects.retain(|p| p.id != id);
-        self.sync_worktree_interests();
-    }
-
-    /// Drop every tab failing `keep`, preserving the active tab when it survives.
-    fn retain_tabs(&mut self, mut keep: impl FnMut(&Tab) -> bool) {
-        let active_id = self.active_tab().map(|t| t.id);
-        self.tabs.retain(|tab| keep(tab));
-        self.restore_active(active_id);
-    }
-
-    fn restore_active(&mut self, active_id: Option<TabId>) {
-        self.active_tab = active_id
-            .and_then(|id| self.tabs.iter().position(|t| t.id == id))
-            .unwrap_or_else(|| self.tabs.len().saturating_sub(1));
-    }
-
     pub fn tab_for_worktree(&self, project: ProjectId, path: &Path) -> Option<&Tab> {
         self.tabs
             .iter()
@@ -629,12 +464,6 @@ impl AppState {
         Ok((tab_id, panel_id, handle))
     }
 
-    pub fn close_active_tab(&mut self) {
-        if let Some(id) = self.tabs.get(self.active_tab).map(|t| t.id) {
-            self.close_tab_by_id(id);
-        }
-    }
-
     pub fn close_tab_by_id(&mut self, tab_id: TabId) {
         if let Some(index) = self.tabs.iter().position(|tab| tab.id == tab_id) {
             for leaf in self.tabs[index].panels.leaves() {
@@ -645,16 +474,6 @@ impl AppState {
                 self.active_tab -= 1;
             } else if self.active_tab >= self.tabs.len() {
                 self.active_tab = self.tabs.len().saturating_sub(1);
-            }
-        }
-    }
-
-    pub fn rename_tab(&mut self, tab_id: TabId, name: String) {
-        if let Some(tab) = self.tab_mut(tab_id) {
-            if name.is_empty() {
-                tab.custom_title = None;
-            } else {
-                tab.custom_title = Some(name);
             }
         }
     }
@@ -724,56 +543,6 @@ impl AppState {
         self.step_tab(true);
     }
 
-    /// Reorder `from` next to `to`, re-parenting plain tabs across groups.
-    pub fn move_tab(&mut self, from_id: TabId, to_id: TabId) {
-        if from_id == to_id {
-            return;
-        }
-        let Some(from_idx) = self.tabs.iter().position(|t| t.id == from_id) else {
-            return;
-        };
-        let Some(to_idx) = self.tabs.iter().position(|t| t.id == to_id) else {
-            return;
-        };
-        let target_project = self.tabs[to_idx].project;
-        if self.tabs[from_idx].project != target_project {
-            if self.tabs[from_idx].worktree.is_some() {
-                return;
-            }
-            self.tabs[from_idx].project = target_project;
-        }
-        if self.tabs[from_idx].worktree.is_none() {
-            self.tabs[from_idx].group = self.tabs[to_idx].group.clone();
-        }
-        let active_id = self.tabs[self.active_tab].id;
-
-        // Removing first shifts a later target down, landing the tab after it.
-        let tab = self.tabs.remove(from_idx);
-        self.tabs.insert(to_idx, tab);
-
-        // Keep active_tab pointing at the same tab.
-        if let Some(new_active) = self.tabs.iter().position(|t| t.id == active_id) {
-            self.active_tab = new_active;
-        }
-    }
-
-    /// File a plain tab under `project`, or detach it with `None`.
-    pub fn reparent_tab(&mut self, tab_id: TabId, project: Option<ProjectId>) {
-        let Some(idx) = self.tabs.iter().position(|t| t.id == tab_id) else {
-            return;
-        };
-        if self.tabs[idx].worktree.is_some() || self.tabs[idx].project == project {
-            return;
-        }
-        let active_id = self.tabs[self.active_tab].id;
-        let mut tab = self.tabs.remove(idx);
-        tab.project = project;
-        self.tabs.push(tab);
-        if let Some(new_active) = self.tabs.iter().position(|t| t.id == active_id) {
-            self.active_tab = new_active;
-        }
-    }
-
     pub fn prev_tab(&mut self) {
         self.step_tab(false);
     }
@@ -825,36 +594,6 @@ impl AppState {
         tab.panels.replace_leaf(tab.active_panel, split);
         tab.active_panel = new_id;
         Ok(Some((new_id, new_handle)))
-    }
-
-    pub fn close_active_panel(&mut self) {
-        if let Some((tab_id, panel)) = self.active_tab().map(|tab| (tab.id, tab.active_panel)) {
-            self.close_panel(tab_id, panel);
-        }
-    }
-
-    pub fn close_panel(&mut self, tab_id: TabId, panel: AccessibilityId) {
-        self.exited_panels.remove(&panel);
-        if let Some(tab) = self.tab_mut(tab_id) {
-            let Some(_) = tab.panels.handle(panel) else {
-                return;
-            };
-            if tab.panels.leaf_handle().is_some() {
-                return;
-            }
-
-            tab.panels.remove_leaf(panel);
-            tab.panel_progress.remove(&panel);
-            if let Some(panel) = tab.panels.leaves().into_iter().last() {
-                tab.activate_panel(panel);
-            }
-        }
-    }
-
-    pub fn swap_panels(&mut self, tab_id: TabId, a: AccessibilityId, b: AccessibilityId) {
-        if let Some(tab) = self.tab_mut(tab_id) {
-            tab.panels.swap_leaves(a, b);
-        }
     }
 
     pub fn navigate(&mut self, dir: NavDirection) {
@@ -1057,31 +796,6 @@ impl AppState {
         Self::create_tab(station, project, None, cwd);
     }
 
-    /// Open (or switch to) a project and refresh its worktrees.
-    pub fn open_project(mut station: AppStation, info: ProjectInfo) {
-        RecentProject::touch(&info.root);
-        let main = info.main.clone();
-        let (project_id, existing_tab) = {
-            let mut state = station.write_channel(AppChannel::Tabs);
-            state.workspace_open = true;
-            let id = state.add_project(info);
-            state.sync_worktree_interests();
-            let tab = state
-                .tabs
-                .iter()
-                .find(|t| t.project == Some(id))
-                .map(|t| t.id);
-            (id, tab)
-        };
-        match existing_tab {
-            Some(tab_id) => station
-                .write_channel(AppChannel::Tabs)
-                .switch_to_tab(tab_id),
-            None => Self::create_tab(station, Some(project_id), Some(main), None),
-        }
-        Self::refresh_worktrees(station, project_id);
-    }
-
     fn shared_panels(
         station: AppStation,
         tab_id: TabId,
@@ -1094,7 +808,8 @@ impl AppState {
                 if let Some(leaf) = existing.get(session_id) {
                     return Ok(leaf.clone());
                 }
-                let handle = attach_terminal(backend.clone(), cwd.clone(), session_id.clone())?;
+                let handle =
+                    connect_terminal(backend.clone(), cwd.clone(), Some(session_id.clone()))?;
                 let panel_id = AccessibilityId::new_unique();
                 let task =
                     Self::watch_panel(station, tab_id, panel_id, handle.clone(), Some(backend));

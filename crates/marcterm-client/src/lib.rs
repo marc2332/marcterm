@@ -71,10 +71,6 @@ pub struct RequestError {
 }
 
 impl RequestError {
-    pub fn is_not_found(&self) -> bool {
-        self.status == Some(StatusCode::NOT_FOUND)
-    }
-
     pub fn is_unauthorized(&self) -> bool {
         self.status == Some(StatusCode::UNAUTHORIZED)
     }
@@ -451,20 +447,9 @@ impl Connection {
         rows: u16,
         columns: u16,
     ) -> Result<SessionInfo, String> {
-        self.create_or_restore_session(cwd, rows, columns, None)
-            .await
-    }
-
-    pub async fn create_or_restore_session(
-        &self,
-        cwd: Option<String>,
-        rows: u16,
-        columns: u16,
-        previous_session_id: Option<String>,
-    ) -> Result<SessionInfo, String> {
         self.post(
             "/api/sessions",
-            json!({"cwd": cwd, "rows": rows, "columns": columns, "restore_session_id": previous_session_id}),
+            json!({"cwd": cwd, "rows": rows, "columns": columns, "restore_session_id": null}),
         )
         .await
     }

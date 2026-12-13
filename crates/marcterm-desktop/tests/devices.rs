@@ -137,7 +137,7 @@ fn click_label(runner: &mut TestingRunner, text: &str) {
                 .map(|_| node.layout().area.center().to_f64())
         })
         .unwrap_or_else(|| panic!("Missing label: {text}"));
-    runner.click_cursor(point);
+    runner.click_at(point);
     runner.sync_and_update();
 }
 fn click_action(runner: &mut TestingRunner, label: &str) {
@@ -147,7 +147,7 @@ fn click_action(runner: &mut TestingRunner, label: &str) {
                 .then(|| node.layout().area.center().to_f64())
         })
         .unwrap_or_else(|| panic!("Missing action: {label}"));
-    runner.click_cursor(point);
+    runner.click_at(point);
     runner.sync_and_update();
 }
 
@@ -165,7 +165,7 @@ fn right_click_label(runner: &mut TestingRunner, text: &str) {
                 .map(|_| node.layout().area.center().to_f64())
         })
         .unwrap_or_else(|| panic!("Missing label: {text}"));
-    runner.move_cursor(point);
+    runner.move_cursor_to(point);
     for name in [MouseEventName::MouseDown, MouseEventName::MouseUp] {
         runner.send_event(PlatformEvent::Mouse {
             name,
@@ -189,7 +189,7 @@ fn manage_sessions(runner: &mut TestingRunner) {
                 .then(|| node.layout().area.center().to_f64())
         })
     };
-    runner.click_cursor(picker(runner).expect("Server picker is missing"));
+    runner.click_at(picker(runner).expect("Server picker is missing"));
     wait_for(runner, |runner| label_exists(runner, "Manage sessions"));
     click_label(runner, "Manage sessions");
     wait_for(runner, |runner| label_exists(runner, "Sessions"));
@@ -227,7 +227,7 @@ fn click_paragraph(runner: &mut TestingRunner, text: &str) {
                 .map(|_| node.layout().area.center().to_f64())
         })
         .unwrap_or_else(|| panic!("Missing paragraph: {text}"));
-    runner.click_cursor(point);
+    runner.click_at(point);
     runner.sync_and_update();
 }
 
@@ -237,7 +237,7 @@ fn click_last_label(runner: &mut TestingRunner, text: &str) {
             .filter(|label| label.text == text)
             .map(|_| node.layout().area.center().to_f64())
     });
-    runner.click_cursor(
+    runner.click_at(
         *points
             .last()
             .unwrap_or_else(|| panic!("Missing label: {text}")),
@@ -252,7 +252,7 @@ fn fill_input(runner: &mut TestingRunner, placeholder: &str, text: &str) {
                 .map(|_| node.layout().area.center().to_f64())
         })
         .unwrap_or_else(|| panic!("Missing input: {placeholder}"));
-    runner.click_cursor(point);
+    runner.click_at(point);
     runner.write_text(text);
     runner.sync_and_update();
 }
@@ -760,7 +760,7 @@ fn scrolling_device_cards_reaches_the_add_device_action() {
     let window_width = 390.;
     let mut narrow = launch_with_secrets(path, window_width, secrets);
     let start = card_center(&narrow, names[0]).to_f64();
-    narrow.scroll(start, (-800., 0.));
+    narrow.scroll_at(start, (-800., 0.));
     wait_for(&mut narrow, |runner| {
         card_center(runner, "Add a device").x < window_width
     });
@@ -1769,14 +1769,14 @@ fn original_workspace_and_sessions_survive_switching_servers() {
         .expect("desktop workspace device picker");
     let start = picker.center().to_f64();
     let end = (start.x + 12., start.y);
-    runner.move_cursor(start);
+    runner.move_cursor_to(start);
     runner.send_event(PlatformEvent::Mouse {
         name: MouseEventName::MouseDown,
         cursor: start,
         button: Some(MouseButton::Left),
     });
     runner.sync_and_update();
-    runner.move_cursor(end);
+    runner.move_cursor_to(end);
     runner.sync_and_update();
     runner.send_event(PlatformEvent::Mouse {
         name: MouseEventName::MouseUp,
@@ -1883,7 +1883,7 @@ fn reopening_the_only_client_automatically_controls_its_existing_terminal() {
     assert!(!label_exists(&runner, "Read-only terminal"));
     assert_eq!(server.sessions()[0].id, session.id);
     assert_eq!(server.sessions().len(), 1);
-    runner.click_cursor((600., 300.));
+    runner.click_at((600., 300.));
     runner.write_text("printf 'reopened-%s\\n' control");
     runner.press_key(Key::Named(NamedKey::Enter));
     wait_for(&mut runner, |_| server.has_output("reopened-control"));
@@ -2086,7 +2086,7 @@ fn mobile_long_press_does_not_crash_on_close_and_sleep() {
     wait_for(&mut runner, |runner| worktree(runner).is_none());
     click_label(&mut runner, "touch-project");
     wait_for(&mut runner, |runner| worktree(runner).is_some());
-    runner.click_cursor(worktree(&runner).unwrap());
+    runner.click_at(worktree(&runner).unwrap());
     runner.sync_and_update();
     wait_for(&mut runner, |runner| {
         terminal_count(runner) == 1
@@ -2147,10 +2147,10 @@ fn holding_a_sidebar_tab_opens_its_menu_without_dismissing_it_on_release() {
         })
         .unwrap();
     let session_id = server.sessions()[0].id.clone();
-    runner.press_cursor(point);
+    runner.press_at(point);
     runner.poll_n(Duration::from_millis(10), 60);
     assert!(label_exists(&runner, "Rename"));
-    runner.release_cursor(point);
+    runner.release_at(point);
     runner.sync_and_update();
     assert!(label_exists(&runner, "Rename"));
     assert!(label_exists(&runner, "Close"));
@@ -2164,7 +2164,7 @@ fn holding_a_sidebar_tab_opens_its_menu_without_dismissing_it_on_release() {
                     .map(|_| node.layout().area.center().to_f64())
             })
             .unwrap();
-        runner.move_cursor(point);
+        runner.move_cursor_to(point);
         runner.sync_and_update();
         for name in [MouseEventName::MouseDown, MouseEventName::MouseUp] {
             runner.send_event(PlatformEvent::Mouse {
@@ -2208,7 +2208,7 @@ fn holding_a_sidebar_tab_opens_its_menu_without_dismissing_it_on_release() {
     open_menu(&mut runner, "Renamed terminal");
     click_label(&mut runner, "Rename");
     replace_title(&mut runner, "Blurred terminal");
-    runner.click_cursor((600., 300.));
+    runner.click_at((600., 300.));
     wait_for(&mut runner, |runner| {
         label_exists(runner, "Blurred terminal")
     });
@@ -2219,7 +2219,7 @@ fn holding_a_sidebar_tab_opens_its_menu_without_dismissing_it_on_release() {
     open_menu(&mut runner, "Group");
     click_label(&mut runner, "Rename");
     replace_title(&mut runner, "Renamed group");
-    runner.click_cursor((600., 300.));
+    runner.click_at((600., 300.));
     wait_for(&mut runner, |runner| label_exists(runner, "Renamed group"));
 
     open_menu(&mut runner, "Renamed group");
@@ -2348,7 +2348,7 @@ fn connected_clients_share_new_splits_concurrent_edits_and_panel_closures() {
         .into_iter()
         .map(|session| session.id)
         .collect();
-    runner.click_cursor((100., 250.));
+    runner.click_at((100., 250.));
     runner.sync_and_update();
     runner.write_text("printf 'phone-sync-%s\\n' ready");
     runner.press_key(Key::Named(NamedKey::Enter));
@@ -2407,7 +2407,7 @@ fn panel_expansion_preserves_layout_and_terminal_sessions() {
         })
     };
     let open_menu = |runner: &mut TestingRunner, point: CursorPoint| {
-        runner.move_cursor(point);
+        runner.move_cursor_to(point);
         runner.sync_and_update();
         for name in [MouseEventName::MouseDown, MouseEventName::MouseUp] {
             runner.send_event(PlatformEvent::Mouse {
@@ -2427,7 +2427,7 @@ fn panel_expansion_preserves_layout_and_terminal_sessions() {
     });
     runner.poll_n(Duration::from_millis(10), 30);
     let original = panels(&runner);
-    let selected = original[0].0;
+    let (selected, original_area) = original[0];
     let session_ids: HashSet<_> = server
         .sessions()
         .into_iter()
@@ -2450,8 +2450,9 @@ fn panel_expansion_preserves_layout_and_terminal_sessions() {
             .unwrap()
             .1;
         assert_eq!(terminal_count(&runner), 2);
-        runner.click_cursor(expanded.center().to_f64());
-        runner.sync_and_update();
+        assert!(
+            expanded.width() > original_area.width() || expanded.height() > original_area.height()
+        );
         match dismissal {
             "menu" => {
                 open_menu(&mut runner, expanded.center().to_f64());
@@ -2459,16 +2460,23 @@ fn panel_expansion_preserves_layout_and_terminal_sessions() {
                 click_label(&mut runner, "Shrink");
             }
             "backdrop" => {
-                runner.click_cursor((5., 5.));
+                runner.click_at((5., 5.));
                 runner.sync_and_update();
             }
             "escape" => runner.press_key(Key::Named(NamedKey::Escape)),
             _ => unreachable!(),
         }
         runner.poll_n(Duration::from_millis(10), 35);
+        let restored = panels(&runner);
         for (id, _) in &original {
-            assert!(panels(&runner).iter().any(|(panel_id, _)| panel_id == id));
+            assert!(restored.iter().any(|(panel_id, _)| panel_id == id));
         }
+        let restored_area = restored.iter().find(|(id, _)| *id == selected).unwrap().1;
+        assert!(
+            (restored_area.width() - original_area.width()).abs() < 1.
+                && (restored_area.height() - original_area.height()).abs() < 1.,
+            "Panel did not return to its original size after {dismissal} dismissal"
+        );
         assert_eq!(
             server
                 .sessions()
@@ -2605,7 +2613,7 @@ fn android_selects_each_leaf_of_a_desktop_split_without_changing_the_layout() {
     wait_for(&mut desktop, |runner| {
         terminal_count(runner) == 1 && server.sessions().len() == 1
     });
-    desktop.click_cursor((640., 350.));
+    desktop.click_at((640., 350.));
     shortcut(&mut desktop, "=", Modifiers::ALT);
     wait_for(&mut desktop, |runner| {
         terminal_count(runner) == 2 && server.sessions().len() == 2

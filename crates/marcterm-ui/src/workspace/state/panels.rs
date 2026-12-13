@@ -5,8 +5,9 @@ use freya::prelude::{AccessibilityId, AccessibilityIdExt, TaskHandle};
 use freya::terminal::{TerminalError, TerminalHandle, TerminalId};
 use marcterm_protocol::WorkspacePanel;
 
+use crate::workspace::WorkspaceBackend;
 use crate::workspace::state::NavDirection;
-use crate::workspace::{WorkspaceBackend, terminal};
+use crate::workspace::stream::connect_terminal;
 
 #[derive(PartialEq)]
 pub struct PanelTask(TaskHandle, Option<(Rc<WorkspaceBackend>, TerminalId)>);
@@ -45,7 +46,7 @@ impl PanelNode {
         backend: Rc<WorkspaceBackend>,
     ) -> Result<(AccessibilityId, Self), TerminalError> {
         let id = AccessibilityId::new_unique();
-        let handle = terminal(backend, cwd, None)?;
+        let handle = connect_terminal(backend, cwd, None)?;
         Ok((id, PanelNode::Leaf(id, handle, None)))
     }
 
@@ -239,17 +240,6 @@ impl PanelNode {
         }
     }
 
-    /// Leaf node for `id`, if any.
-    pub fn leaf(&self, id: AccessibilityId) -> Option<&PanelNode> {
-        match self {
-            PanelNode::Leaf(pid, ..) if *pid == id => Some(self),
-            PanelNode::Leaf(..) => None,
-            PanelNode::Horizontal(a, b) | PanelNode::Vertical(a, b) => {
-                a.leaf(id).or_else(|| b.leaf(id))
-            }
-        }
-    }
-
     fn leaf_mut(&mut self, target: AccessibilityId) -> Option<&mut Self> {
         match self {
             Self::Leaf(id, ..) if *id == target => Some(self),
@@ -270,45 +260,9 @@ impl PanelNode {
         }
     }
 
-    pub fn swap_leaves(&mut self, first: AccessibilityId, second: AccessibilityId) {
-        let (Self::Horizontal(left, right) | Self::Vertical(left, right)) = self else {
-            return;
-        };
-
-        if left.contains(first) && left.contains(second) {
-            left.swap_leaves(first, second);
-        } else if right.contains(first) && right.contains(second) {
-            right.swap_leaves(first, second);
-        } else if let (Some(first_leaf), Some(second_leaf)) =
-            (left.leaf_mut(first), right.leaf_mut(second))
-        {
-            std::mem::swap(first_leaf, second_leaf);
-        } else if let (Some(first_leaf), Some(second_leaf)) =
-            (right.leaf_mut(first), left.leaf_mut(second))
-        {
-            std::mem::swap(first_leaf, second_leaf);
-        }
-    }
-
     pub fn replace_leaf(&mut self, target: AccessibilityId, replacement: Self) {
         if let Some(leaf) = self.leaf_mut(target) {
             *leaf = replacement;
-        }
-    }
-
-    pub fn remove_leaf(&mut self, target: AccessibilityId) -> bool {
-        let (Self::Horizontal(first, second) | Self::Vertical(first, second)) = self else {
-            return false;
-        };
-
-        if matches!(first.as_ref(), Self::Leaf(id, ..) if *id == target) {
-            *self = std::mem::replace(second.as_mut(), first.as_ref().clone());
-            true
-        } else if matches!(second.as_ref(), Self::Leaf(id, ..) if *id == target) {
-            *self = std::mem::replace(first.as_mut(), second.as_ref().clone());
-            true
-        } else {
-            first.remove_leaf(target) || second.remove_leaf(target)
         }
     }
 }

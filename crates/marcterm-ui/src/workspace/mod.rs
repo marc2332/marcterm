@@ -7,8 +7,6 @@ mod terminal;
 
 pub use modals::ModalHost;
 pub use persistence::RecentProject;
-pub(crate) use stream::attach_terminal;
-pub use stream::terminal;
 pub use terminal::{ProgramIcon, TerminalProgress, TerminalStatus, TerminalSurface};
 
 use std::cell::RefCell;

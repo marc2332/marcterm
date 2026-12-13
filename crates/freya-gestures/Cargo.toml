@@ -4,7 +4,7 @@ edition.workspace = true
 version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Long-press and swipe primitives for Freya"
+description = "Long-press gesture for Freya"
 publish = false
 
 [dependencies]

@@ -19,9 +19,7 @@ async-channel = { version = "2", optional = true }
 async-io.workspace = true
 rio-vt = { version = "=0.5.29", default-features = false }
 freya-gestures.workspace = true
-marcterm-client.workspace = true
 marcterm-projects.workspace = true
-blocking.workspace = true
 marcterm-android = { path = "../marcterm-android", optional = true }
 dirs.workspace = true
 marcterm-ui.workspace = true
@@ -32,9 +30,9 @@ tracing-subscriber.workspace = true
 freya = { workspace = true, features = ["borderless"] }
 freya-metrics-plugin.workspace = true
 clap.workspace = true
-tracing.workspace = true
 
 [dev-dependencies]
+marcterm-client.workspace = true
 marcterm-protocol.workspace = true
 axum = "0.8"
 keyring-core = "1"

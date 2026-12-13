@@ -44,11 +44,6 @@ pub fn detect_project(path: &Path) -> Result<ProjectInfo> {
     })
 }
 
-/// Whether `root` still looks like a project, without invoking git.
-pub fn project_exists(root: &Path) -> bool {
-    root.join(".git").exists() || root.join("trunk").join(".git").exists()
-}
-
 /// List the repository's worktrees, main first, skipping hidden rows' diff stats.
 pub async fn list_worktrees(
     main: PathBuf,
