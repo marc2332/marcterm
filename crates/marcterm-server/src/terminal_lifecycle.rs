@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use axum::http::StatusCode;
 
-use crate::api::ApiError;
+use crate::api::{ApiError, MAX_TERMINALS};
 use crate::sessions::{CreateSession, Session};
 use crate::workspace::SharedLayout;
 use crate::workspaces::SessionState;
@@ -90,7 +90,7 @@ impl SessionState {
                 .is_some_and(|id| sessions.contains_key(id))
         };
         let terminal_count = self.all_terminals().await.len();
-        if terminal_count >= 32 && !replacing {
+        if terminal_count >= MAX_TERMINALS && !replacing {
             return Err(ApiError(
                 StatusCode::CONFLICT,
                 "Terminal limit reached, remove unused terminals".into(),

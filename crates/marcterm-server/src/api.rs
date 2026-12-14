@@ -28,6 +28,7 @@ mod sessions;
 mod streams;
 mod system;
 
+pub(crate) const MAX_TERMINALS: usize = 256;
 const MAX_STREAMS: usize = 64;
 const MAX_SESSION_CREATION_REQUESTS: usize = 32;
 

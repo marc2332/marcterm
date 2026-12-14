@@ -1,4 +1,4 @@
-use crate::api::{ApiError, ServerState};
+use crate::api::{ApiError, MAX_TERMINALS, ServerState};
 use axum::{Json, extract::State, response::Html};
 use marcterm_protocol::API_PROTOCOL_VERSION;
 
@@ -40,6 +40,6 @@ pub(super) async fn info(State(state): State<ServerState>) -> Json<serde_json::V
         "name": "marcterm", "server_id": *state.server_id, "version": env!("CARGO_PKG_VERSION"), "protocol_version": API_PROTOCOL_VERSION,
         "operating_system": std::env::consts::OS,
         "capabilities": ["pty", "resume", "single_controller", "observers", "take_control", "workspace_sync", "directories"],
-        "max_sessions": 32, "history_bytes_per_session": 1048576
+        "max_sessions": MAX_TERMINALS, "history_bytes_per_session": 1048576
     }))
 }
