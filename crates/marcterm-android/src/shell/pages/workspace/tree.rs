@@ -387,6 +387,7 @@ impl Component for SessionEntry {
                 Button::new()
                     .flat()
                     .expanded()
+                    .height(Size::fill())
                     .maybe(self.active, |el| el.background(selected))
                     .on_secondary_down(on_secondary_down)
                     .on_press(on_press)
