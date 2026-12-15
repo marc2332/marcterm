@@ -1594,8 +1594,8 @@ fn android_keyboard_focus_and_toolbar_update_the_active_terminal() {
     wait_for(&mut runner, |runner| {
         terminal_count(runner) == 1 && !label_exists(runner, "Connecting to server…")
     });
-    runner.press_touch((100., 250.));
-    runner.release_touch((100., 250.));
+    runner.press_touch_at((100., 250.));
+    runner.release_touch_at((100., 250.));
     runner.sync_and_update();
     assert!(*requests.peek() > 0);
     let role = runner.run_in(|| {
@@ -1647,7 +1647,7 @@ fn android_keyboard_focus_and_toolbar_update_the_active_terminal() {
             })
             .unwrap_or_else(|| panic!("Missing toolbar control: {title}"));
         let point = area.center().to_f64();
-        runner.press_touch(point);
+        runner.press_touch_at(point);
         assert_eq!(
             runner.run_in(|| *Platform::get()
                 .current_window()
@@ -1656,7 +1656,7 @@ fn android_keyboard_focus_and_toolbar_update_the_active_terminal() {
             terminal_focus,
             "Touch down on {title}"
         );
-        runner.release_touch(point);
+        runner.release_touch_at(point);
         runner.poll_n(Duration::from_millis(1), 3);
         assert_eq!(
             runner.run_in(|| *Platform::get()
@@ -1688,8 +1688,8 @@ fn android_keyboard_focus_and_toolbar_update_the_active_terminal() {
         !label_exists(runner, "Connecting to server…")
     });
     let point = terminal_area(&runner).center().to_f64();
-    runner.press_touch(point);
-    runner.release_touch(point);
+    runner.press_touch_at(point);
+    runner.release_touch_at(point);
     runner.sync_and_update();
     assert_eq!(
         runner.run_in(|| Platform::get()
@@ -2026,12 +2026,12 @@ fn mobile_long_press_does_not_crash_on_close_and_sleep() {
             })
             .unwrap();
         let point = area.center().to_f64();
-        runner.press_touch(point);
+        runner.press_touch_at(point);
         runner.poll_n(Duration::from_millis(10), 60);
-        runner.move_touch((point.x + 6., point.y));
+        runner.move_touch_to((point.x + 6., point.y));
         runner.sync_and_update();
         assert!(label_exists(runner, "Close") || label_exists(runner, "Sleep"));
-        runner.release_touch((point.x + 6., point.y));
+        runner.release_touch_at((point.x + 6., point.y));
         runner.poll_n(Duration::from_millis(10), 20);
     };
     hold_menu(&mut runner, "Open terminal");

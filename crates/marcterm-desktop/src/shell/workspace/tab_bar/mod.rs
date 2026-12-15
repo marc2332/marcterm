@@ -196,7 +196,6 @@ impl Component for TabBar {
                 .height(Size::px(item.size))
                 .padding((0., 0., 4., 0.))
                 .child(items[item.index].element(radio))
-                .into()
         })
         .length(length)
         .item_size(move |index: usize| sizes[index])

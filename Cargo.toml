@@ -33,14 +33,14 @@ marcterm-projects = { path = "crates/marcterm-projects", version = "0.6.3", defa
 marcterm-client = { path = "crates/marcterm-client", version = "0.6.3" }
 marcgit = { git = "https://github.com/marc2332/git", rev = "421706b3d2fa2e4a076aaa444f0c96bcff4e61ec", default-features = false }
 marcterm-ui = { path = "crates/marcterm-ui", version = "0.6.3", default-features = false }
-freya = { git = "https://github.com/freya-rs/freya", rev = "ae7c82d7637380afd94652e2d44c7e120e037233", features = [
+freya = { version = "=0.6.0-alpha.5", features = [
   "radio",
   "material-design",
   "icons-lucide",
   "router",
 ] }
-freya-metrics-plugin = { git = "https://github.com/freya-rs/freya", rev = "ae7c82d7637380afd94652e2d44c7e120e037233" }
-freya-testing = { git = "https://github.com/freya-rs/freya", rev = "ae7c82d7637380afd94652e2d44c7e120e037233" }
+freya-metrics-plugin = "=0.6.0-alpha.5"
+freya-testing = "=0.6.0-alpha.5"
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

@@ -56,7 +56,7 @@ impl Component for SessionTree {
 
         Page::new(
             VirtualScrollView::new_with_data(rows, |item, rows: &Vec<SessionRow>| {
-                rows[item.index].clone().into_element()
+                rows[item.index].clone()
             })
             .vertical()
             .expanded()

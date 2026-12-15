@@ -122,10 +122,10 @@ fn routes_keep_the_measured_terminal_attached() {
 
     wait(&mut runner, |runner| label(runner, "Devices").is_some());
     let settings_tab = label(&runner, "Settings").unwrap();
-    runner.press_touch(settings_tab);
+    runner.press_touch_at(settings_tab);
     runner.poll_n(Duration::from_millis(16), 4);
     assert!(label(&runner, "Metrics").is_none());
-    runner.release_touch(settings_tab);
+    runner.release_touch_at(settings_tab);
     wait(&mut runner, |runner| label(runner, "Metrics").is_some());
     assert!(label(&runner, "Back").is_none());
     click(&mut runner, "Metrics");
@@ -207,8 +207,8 @@ fn routes_keep_the_measured_terminal_attached() {
     assert_eq!(*system.keyboard_requests.peek(), 0);
 
     let point = terminal(&runner).unwrap().0.center().to_f64();
-    runner.press_touch(point);
-    runner.release_touch(point);
+    runner.press_touch_at(point);
+    runner.release_touch_at(point);
     runner.sync_and_update();
     assert_eq!(*system.keyboard_requests.peek(), 1);
     wait(&mut runner, |runner| {
@@ -249,9 +249,9 @@ fn routes_keep_the_measured_terminal_attached() {
     });
     let start = label(&runner, "Projects").unwrap();
     let end = (start.x, start.y - 60.);
-    runner.press_touch(start);
-    runner.move_touch(end);
-    runner.release_touch(end);
+    runner.press_touch_at(start);
+    runner.move_touch_to(end);
+    runner.release_touch_at(end);
     wait(&mut runner, |runner| {
         label(runner, "Retained terminal").is_some()
     });
@@ -318,11 +318,11 @@ fn routes_keep_the_measured_terminal_attached() {
     );
 
     let project = label(&runner, "Filter project").unwrap();
-    runner.press_touch(project);
+    runner.press_touch_at(project);
     wait(&mut runner, |runner| {
         label(runner, "Show all worktrees").is_some()
     });
-    runner.release_touch(project);
+    runner.release_touch_at(project);
     click(&mut runner, "Show all worktrees");
     wait(&mut runner, |runner| terminal_rows(runner) == 2);
     let heights = runner.find_many(|node, element| {
@@ -364,9 +364,9 @@ fn routes_keep_the_measured_terminal_attached() {
         terminal(runner).is_some_and(|(_, id)| id == original_panel)
     });
     let second_panel = label(&runner, "Panel 2").unwrap();
-    runner.press_touch(second_panel);
+    runner.press_touch_at(second_panel);
     wait(&mut runner, |runner| label(runner, "Close panel").is_some());
-    runner.release_touch(second_panel);
+    runner.release_touch_at(second_panel);
     assert_eq!(terminal(&runner).unwrap().1, original_panel);
     click(&mut runner, "Close panel");
     wait(&mut runner, |runner| label(runner, "Panel 2").is_none());
@@ -418,7 +418,7 @@ fn label(runner: &TestingRunner, text: &str) -> Option<CursorPoint> {
 fn right_click(runner: &mut TestingRunner, text: &str) {
     wait(runner, |runner| label(runner, text).is_some());
     let cursor = label(runner, text).unwrap();
-    runner.move_cursor(cursor);
+    runner.move_cursor_to(cursor);
     for name in [MouseEventName::MouseDown, MouseEventName::MouseUp] {
         runner.send_event(PlatformEvent::Mouse {
             name,
@@ -434,7 +434,7 @@ fn click(runner: &mut TestingRunner, text: &str) {
     wait(runner, |runner| {
         label(runner, text).is_some_and(|point| (0. ..VIEWPORT_WIDTH).contains(&point.x))
     });
-    runner.click_cursor(label(runner, text).unwrap());
+    runner.click_at(label(runner, text).unwrap());
     runner.sync_and_update();
 }
 

@@ -57,17 +57,17 @@ fn long_press_activates_once_and_suppresses_release_for_touch_and_mouse() {
     for is_touch in [true, false] {
         let (mut runner, counters) = launch();
         if is_touch {
-            runner.press_touch((50., 50.));
+            runner.press_touch_at((50., 50.));
         } else {
-            runner.press_cursor((50., 50.));
+            runner.press_at((50., 50.));
         }
         runner.poll_n(Duration::from_millis(10), 8);
         assert_eq!(*counters.holds.peek(), 1);
 
         if is_touch {
-            runner.release_touch((50., 50.));
+            runner.release_touch_at((50., 50.));
         } else {
-            runner.release_cursor((50., 50.));
+            runner.release_at((50., 50.));
         }
         runner.poll_n(Duration::from_millis(10), 5);
         assert_eq!(*counters.holds.peek(), 1);
@@ -78,8 +78,8 @@ fn long_press_activates_once_and_suppresses_release_for_touch_and_mouse() {
 #[test]
 fn early_release_preserves_normal_taps_and_cancels_long_press() {
     let (mut runner, counters) = launch();
-    runner.press_touch((50., 50.));
-    runner.release_touch((50., 50.));
+    runner.press_touch_at((50., 50.));
+    runner.release_touch_at((50., 50.));
     runner.poll_n(Duration::from_millis(10), 5);
     assert_eq!(*counters.holds.peek(), 0);
     assert_eq!(*counters.taps.peek(), 1);
@@ -88,12 +88,12 @@ fn early_release_preserves_normal_taps_and_cancels_long_press() {
 #[test]
 fn movement_cancellation_and_unmount_prevent_activation() {
     let (mut runner, mut counters) = launch();
-    runner.press_touch((50., 50.));
-    runner.move_touch((80., 50.));
+    runner.press_touch_at((50., 50.));
+    runner.move_touch_to((80., 50.));
     runner.poll_n(Duration::from_millis(10), 5);
     assert_eq!(*counters.holds.peek(), 0);
-    runner.release_touch((80., 50.));
-    runner.press_touch((50., 50.));
+    runner.release_touch_at((80., 50.));
+    runner.press_touch_at((50., 50.));
     runner.send_event(PlatformEvent::Touch {
         name: TouchEventName::TouchCancel,
         location: (50., 50.).into(),
@@ -103,7 +103,7 @@ fn movement_cancellation_and_unmount_prevent_activation() {
     });
     runner.poll_n(Duration::from_millis(10), 5);
     assert_eq!(*counters.holds.peek(), 0);
-    runner.press_touch((50., 50.));
+    runner.press_touch_at((50., 50.));
     runner.run_in(|| counters.visible.set(false));
     runner.poll_n(Duration::from_millis(10), 5);
     assert_eq!(*counters.holds.peek(), 0);
