@@ -4,6 +4,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use axum::Json;
 use axum::routing::post;
+use freya::elements::image::ImageElement;
 use freya::prelude::*;
 use freya_testing::prelude::*;
 use futures::executor::block_on;
@@ -297,9 +298,9 @@ impl Sidebar {
         self.0.poll_n(Duration::from_millis(16), 40);
         let source = self.worktree_point(source);
         let target = self.worktree_point(target);
-        self.0.press_cursor(source);
-        self.0.move_cursor(target);
-        self.0.release_cursor(target);
+        self.0.press_at(source);
+        self.0.move_cursor_to(target);
+        self.0.release_at(target);
         self.0.sync_and_update();
     }
 
@@ -332,7 +333,7 @@ impl Sidebar {
 
     fn click_label(&mut self, text: &str) {
         let point = self.label_point(text);
-        self.0.click_cursor(point);
+        self.0.click_at(point);
         self.0.sync_and_update();
     }
 
@@ -358,22 +359,22 @@ impl Sidebar {
         self.0.poll_n(Duration::from_millis(16), 20);
         self.hover_label("project");
         let point = self.action_area(name).center().to_f64();
-        self.0.click_cursor(point);
+        self.0.click_at(point);
         self.0.sync_and_update();
         self.0.poll_n(Duration::from_millis(16), 20);
     }
 
     fn click_action(&mut self, name: &str) {
         let point = self.action_area(name).center().to_f64();
-        self.0.move_cursor(point);
+        self.0.move_cursor_to(point);
         self.0.sync_and_update();
-        self.0.click_cursor(point);
+        self.0.click_at(point);
         self.0.sync_and_update();
     }
 
     fn hover_label(&mut self, text: &str) {
         let point = self.label_point(text);
-        self.0.move_cursor(point);
+        self.0.move_cursor_to(point);
         self.0.sync_and_update();
     }
 
@@ -386,7 +387,7 @@ impl Sidebar {
                     .map(|_| node.layout().area.center().to_f64())
             })
             .unwrap_or_else(|| panic!("Missing input: {placeholder}"));
-        self.0.click_cursor(point);
+        self.0.click_at(point);
         self.0.write_text(text);
         self.0.sync_and_update();
     }
@@ -579,10 +580,51 @@ fn archived_worktrees_stay_removed_after_reopening_and_can_be_recreated_from_bra
     assert!(!sidebar.paragraph_exists("existing"));
     sidebar.project_action("Filter worktrees");
     sidebar.fill_input("Filter worktrees and branches", "existing");
-    sidebar.wait_for(|sidebar| sidebar.action_exists("Create worktree for branch existing"));
+    let branch_action = "Create worktree for branch existing";
+    sidebar.wait_for(|sidebar| sidebar.action_exists(branch_action));
+    let row = sidebar
+        .0
+        .query(&find::predicate(branch_action, |node, element| {
+            element.accessibility().builder.label() == Some(branch_action) && node.is_visible()
+        }))
+        .get();
+    let row_area = row.layout().area;
+    let branch_name = row.query(&find::text("existing")).get();
+    let name_area = branch_name.layout().area;
+    let branch_font_size = Paragraph::try_downcast(branch_name.element().as_ref())
+        .unwrap()
+        .text_style_data
+        .font_size;
+    let icon = find::element_type::<ImageElement>();
+    let branch_icon = row.query(&icon).get().center();
+    let badge_area = row.query(&find::text("branch")).get().layout().area;
+    assert!(!name_area.is_empty() && row_area.contains_rect(&name_area));
+    assert!(!badge_area.is_empty() && row_area.contains_rect(&badge_area));
+    assert!(name_area.max_x() <= badge_area.min_x());
+
     sidebar.replace_text("three");
     sidebar.wait_for(|sidebar| sidebar.paragraph_exists("three"));
     assert!(!sidebar.action_exists("Create worktree for branch three"));
+    let worktree_name = find::text("three");
+    let worktree_row = sidebar
+        .0
+        .query(&find::predicate(
+            "three worktree button",
+            |node, element| {
+                element.accessibility().builder.role() == AccessibilityRole::Button
+                    && node.query(&worktree_name).first().is_some()
+            },
+        ))
+        .get();
+    let active_name = worktree_row.query(&worktree_name).get();
+    let active_font_size = Paragraph::try_downcast(active_name.element().as_ref())
+        .unwrap()
+        .text_style_data
+        .font_size;
+    assert_eq!(branch_font_size, active_font_size);
+    assert_eq!(branch_icon.x, worktree_row.query(&icon).get().center().x);
+    assert_eq!(name_area.min_x(), active_name.layout().area.min_x());
+
     sidebar.replace_text("merged");
     sidebar.wait_for(|sidebar| sidebar.action_exists("Create worktree for branch merged"));
     sidebar.click_action("Create worktree for branch merged");
@@ -607,7 +649,7 @@ fn dirty_worktree_archive_can_be_cancelled_without_removing_files() {
     let mut sidebar = fixture.launch();
     let dirty = fixture.directory.path().join("project/three");
     sidebar.0.poll_n(Duration::from_millis(20), 20);
-    sidebar.0.click_cursor(sidebar.worktree_point("three"));
+    sidebar.0.click_at(sidebar.worktree_point("three"));
     sidebar.0.sync_and_update();
     sidebar.wait_for(|_| {
         block_on(fixture.state.sessions.lock())
@@ -686,7 +728,7 @@ fn worktree_menu_moves_and_removes_worktrees_from_groups() {
                 .filter(|point| *point != group_header)
         })
         .expect("Missing Group destination in Move to group");
-    sidebar.0.click_cursor(group_destination);
+    sidebar.0.click_at(group_destination);
     sidebar.0.sync_and_update();
     sidebar.wait_for(|_| {
         fixture.groups()
@@ -821,7 +863,7 @@ fn worktree_group_renaming_commits_on_enter_and_blur_and_cancels_on_escape() {
         if let Some(key) = key {
             sidebar.0.press_key(Key::Named(key));
         } else {
-            sidebar.0.click_cursor((600., 300.));
+            sidebar.0.click_at((600., 300.));
         }
         let expected = if key == Some(NamedKey::Escape) {
             title

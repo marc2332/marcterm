@@ -77,6 +77,12 @@ impl WorkspaceRow {
         row
     }
 
+    pub fn for_branch(name: &str, icon: impl IntoElement) -> Self {
+        let mut row = Self::new(name, icon);
+        row.title_prefix = Some(0);
+        row
+    }
+
     pub fn age(mut self, age: Option<Duration>) -> Self {
         self.age = age;
         self
@@ -107,7 +113,7 @@ impl WorkspaceRow {
         self
     }
 
-    pub fn format_age(elapsed: Duration) -> String {
+    fn format_age(elapsed: Duration) -> String {
         match elapsed.as_secs() {
             0..60 => "now".into(),
             seconds @ 60..3600 => format!("{}m", seconds / 60),

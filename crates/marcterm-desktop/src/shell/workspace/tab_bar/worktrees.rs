@@ -194,6 +194,13 @@ pub(crate) struct WorktreeRow {
 }
 
 impl WorktreeRow {
+    pub(super) fn sidebar_content(content: WorkspaceRow) -> Rect {
+        rect()
+            .width(Size::fill())
+            .padding((0., 0., 0., 6.))
+            .child(content)
+    }
+
     pub(crate) fn desktop_height(&self) -> f32 {
         if !self.compact && self.worktree.diff.is_some_and(|diff| !diff.is_clean()) {
             44.
@@ -279,10 +286,7 @@ impl Component for WorktreeRow {
                     .into_element(),
             })
         } else {
-            rect()
-                .width(Size::fill())
-                .padding((0., 0., 0., 6.))
-                .child(self.content.clone())
+            Self::sidebar_content(self.content.clone())
         };
 
         let indent = if self.in_group && !self.compact {

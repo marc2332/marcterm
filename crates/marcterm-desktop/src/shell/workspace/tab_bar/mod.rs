@@ -157,10 +157,7 @@ impl Component for TabBar {
                         name: branch.name.clone(),
                         pending: project.pending_branches.contains(&branch.name),
                         compact: sidebar_collapsed,
-                        age: branch
-                            .last_commit
-                            .and_then(|time| time.elapsed().ok())
-                            .map(WorkspaceRow::format_age),
+                        last_commit: branch.last_commit,
                     }));
                 }
                 tab_section(

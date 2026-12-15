@@ -1,8 +1,13 @@
+use std::time::SystemTime;
+
 use freya::icons::lucide;
 use freya::prelude::*;
 use freya::radio::use_radio;
 
+use marcterm_ui::WorkspaceRow;
 use marcterm_ui::state::{AppAction, AppChannel, ProjectId};
+
+use crate::shell::workspace::tab_bar::worktrees::WorktreeRow;
 
 #[derive(PartialEq, Clone)]
 pub(crate) struct BranchRow {
@@ -10,7 +15,7 @@ pub(crate) struct BranchRow {
     pub name: String,
     pub pending: bool,
     pub compact: bool,
-    pub age: Option<String>,
+    pub last_commit: Option<SystemTime>,
 }
 
 impl Component for BranchRow {
@@ -33,6 +38,28 @@ impl Component for BranchRow {
             .dispatch(radio);
         };
 
+        let icon = SvgViewer::new(lucide::git_branch_plus())
+            .width(Size::px(14.))
+            .height(Size::px(14.))
+            .stroke((120, 120, 130));
+        let content = if self.compact {
+            rect().expanded().center().child(icon)
+        } else {
+            let badge = label()
+                .text(if self.pending {
+                    "creating..."
+                } else {
+                    "branch"
+                })
+                .overline()
+                .color((110, 110, 120));
+            WorktreeRow::sidebar_content(
+                WorkspaceRow::for_branch(&self.name, icon)
+                    .age(self.last_commit.and_then(|time| time.elapsed().ok()))
+                    .trailing(badge),
+            )
+        };
+
         TooltipContainer::new(Tooltip::new_text(action.clone()))
             .position(AttachedPosition::Right)
             .child(
@@ -45,49 +72,7 @@ impl Component for BranchRow {
                     .color((120, 120, 130))
                     .hover_background(theme.read().color(ColorRole::Active))
                     .on_press(on_press)
-                    .child(
-                        rect()
-                            .a11y_alt(action)
-                            .width(Size::fill())
-                            .horizontal()
-                            .cross_align(Alignment::Center)
-                            .spacing(6.)
-                            .maybe(self.compact, |element| element.center())
-                            .child(
-                                rect().width(Size::px(28.)).center().child(
-                                    SvgViewer::new(lucide::git_branch_plus())
-                                        .width(Size::px(14.))
-                                        .height(Size::px(14.))
-                                        .stroke((120, 120, 130)),
-                                ),
-                            )
-                            .maybe(!self.compact, |element| {
-                                element
-                                    .child(
-                                        paragraph()
-                                            .width(Size::flex(1.))
-                                            .max_lines(1)
-                                            .text_overflow(TextOverflow::Ellipsis)
-                                            .theme_font_size(TextRole::Control)
-                                            .span(self.name.clone()),
-                                    )
-                                    .child(
-                                        label()
-                                            .text(if self.pending {
-                                                "creating..."
-                                            } else {
-                                                "branch"
-                                            })
-                                            .overline()
-                                            .color((110, 110, 120)),
-                                    )
-                                    .map(self.age.clone(), |element, age| {
-                                        element.child(
-                                            label().text(age).caption().color((110, 110, 120)),
-                                        )
-                                    })
-                            }),
-                    ),
+                    .child(content.a11y_alt(action)),
             )
     }
 }
