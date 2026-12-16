@@ -2,132 +2,49 @@
   <img src="icon.png" alt="marcterm logo" width="128" />
 </p>
 
-<h1 align="center">marcterm 🖥️</h1>
+# marcterm
 
-<p align="center">
-  Terminal emulator built with <a href="https://github.com/marc2332/freya">Freya</a> and Rust 🦀
-</p>
+marcterm is a terminal emulator for desktop and Android, built in Rust with [Freya](https://github.com/freya-rs/freya).
 
----
+## Features
 
-> [!NOTE]
-> marcterm is designed around my own usage and setup, so it might behave in unexpected ways on other setups.
+- **Local and remote terminals:** Run locally on desktop or connect to your server from desktop or Android.
+- **Session handoff:** Pick up a running session on another device.
+- **Workspace sync:** Keep projects, tabs, and pane layouts in sync across devices.
+- **Split panes:** Split, resize, and swap panes on desktop.
+- **Tab groups:** Name and group desktop tabs.
+- **Keyboard shortcuts:** Switch tabs, focus panes, or toggle the sidebar.
+- **Git worktrees:** Find branches, open terminals in worktrees, and manage them with [marcgit](https://github.com/marc2332/git).
+- **Git and PR status:** See diff stats and pull request status in the sidebar.
+- **Worktree cleanup:** Archive merged or inactive worktrees, or ones with closed PRs.
+- **Android controls:** Tap Esc, Tab, Ctrl+C, and arrow keys. Fit remote terminals to your screen.
+- **Program resume:** Opt in to relaunching supported programs after a Linux server restart.
+- **Terminal fonts:** Customize font size and family. Maple Mono NF comes bundled.
 
-![marcterm screenshot](screenshot.png)
+## Configuration
 
----
-
-## 📦 Installation
-
-### Debian / Ubuntu (Linux)
-
-Download the `.deb` for your architecture from [GitHub Releases](https://github.com/marc2332/marcterm/releases/latest), then install it:
-
-```sh
-sudo apt install ./marcterm_*-1_amd64.deb
-```
-
-The package installs the application, desktop launcher and icon. To update, download and install the newer package.
-
-Release packages are built on Ubuntu 24.04 for amd64. Older distributions may require building from source.
-
-### Cargo
-
-```sh
-cargo install --git https://github.com/marc2332/term
-```
-
-## ✨ Features
-
-- 🗂️ **Tabs** — open and manage multiple terminal sessions
-- 🌿 **Git worktrees** — every worktree is listed under its project with live diff stats, mostly designed around how [marcgit](https://github.com/marc2332/git) works
-- ➗ **Panel splitting** — split any panel horizontally or vertically
-- ↔️ **Resizable panes** — drag to resize split panels
-- 📌 **Collapsible sidebar** — toggle between full and compact icon-only sidebar
-- 🔡 **Adjustable font size** — change at runtime with a keyboard shortcut
-
-## ⌨️ Keybindings
-
-### Tabs
-
-| Linux / Windows | macOS | Action |
-|---|---|---|
-| `Ctrl+Shift+T` | `Cmd+T` | New tab |
-| `Ctrl+Shift+W` | `Cmd+W` | Close active tab |
-| `Ctrl+Tab` | `Ctrl+Tab` | Next tab |
-| `Ctrl+Shift+Tab` | `Ctrl+Shift+Tab` | Previous tab |
-
-### Panels
-
-| Linux / Windows | macOS | Action |
-|---|---|---|
-| `Alt+P` | `Option+P` | Split panel vertically (top/bottom) |
-| `Alt++ / Alt+=` | `Option++ / Option+=` | Split panel horizontally (left/right) |
-| `Alt+-` | `Option+-` | Close active panel |
-| `Alt+←` | `Option+←` | Focus panel to the left |
-| `Alt+→` | `Option+→` | Focus panel to the right |
-| `Alt+↑` | `Option+↑` | Focus panel above |
-| `Alt+↓` | `Option+↓` | Focus panel below |
-
-### General
-
-| Linux / Windows | macOS | Action |
-|---|---|---|
-| `Alt+B` | `Option+B` | Toggle sidebar (expanded / collapsed) |
-| `Ctrl++ / Ctrl+=` | `Cmd++ / Cmd+=` | Increase font size |
-| `Ctrl+-` | `Cmd+-` | Decrease font size |
-| `Ctrl+Shift+C` | `Cmd+C` | Copy selected text |
-| `Ctrl+Shift+V` | `Cmd+V` | Paste from clipboard |
-
-## ⚙️ Configuration
-
-marcterm reads its config from `~/.config/marcterm.toml`.
+### Server (`~/.config/marcterm-server.toml`)
 
 ```toml
-# Shell binary to launch.
+listen = "127.0.0.1:8787"
 shell = "bash"
+# data_dir = "/path/to/server-state"
 
-# Font size in logical pixels.
+# [resume.trust.pi]
+# command = ["pi", "--session", "{uuid}"]
+
+# [resume.detect.gitui]
+# match = ["gitui"]
+# directories = ["~/Projects"]
+```
+
+### Client (`~/.config/marcterm.toml`)
+
+```toml
 font_size = 14.0
-
-# Font family used by the terminal. Uses freya's default when not set.
 # font_family = "Cascadia Code"
 ```
 
-Copy the bundled `marcterm.demo.toml` as a starting point:
+## License
 
-```sh
-cp marcterm.demo.toml ~/.config/marcterm.toml
-```
-
-## 🔨 Building from source
-
-```sh
-cargo build --release
-```
-
-The compiled binary will be at `target/release/marcterm`.
-
-### Build a Debian package
-
-On Debian or Ubuntu, install `dpkg-dev` and the native build dependencies, then run:
-
-```sh
-cargo install cargo-deb --version 3.8.0 --locked
-cargo deb
-```
-
-`cargo-deb` builds the release binary and creates a `.deb` in Cargo's `target/debian` directory using the metadata in `Cargo.toml`. The package includes `/usr/share/applications/io.marc.term.desktop` and its icon.
-
-To package an existing native release build into a chosen directory:
-
-```sh
-mkdir -p dist
-cargo deb --no-build --output ./dist/
-```
-
-Build on the oldest distribution you intend to support so the generated library dependencies remain compatible.
-
-## 📄 License
-
-This project is open source. See [LICENSE](LICENSE) for details.
+[MIT](LICENSE.md).
