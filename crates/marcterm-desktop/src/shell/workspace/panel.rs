@@ -3,10 +3,10 @@ use freya::radio::*;
 use freya::{prelude::*, terminal::*};
 
 use crate::shell::chrome::menu::{menu_item, menu_separator};
-use crate::shell::workspace::WorkspaceViewport;
 use crate::shell::workspace::shortcuts::{self, Shortcut};
 use crate::shell::workspace::tab_bar::drag_preview;
 use crate::shell::workspace::tab_content::ExpandedPanel;
+use crate::shell::workspace::{CtrlHeld, WorkspaceViewport};
 use marcterm_ui::state::{AppAction, AppChannel, AppRadio, Axis, PanelNode, TabId};
 use marcterm_ui::workspace::RemotePhase;
 use marcterm_ui::{TerminalStatus, TerminalSurface};
@@ -49,6 +49,7 @@ impl ComponentOwned for Panel {
         let mut drop_hover = use_state(|| false);
         let drags = use_drag::<PanelDrag>();
         let alt_held = use_hook(AltHeld::get);
+        let ctrl_held = use_hook(CtrlHeld::get);
         let settings_open = use_hook(WorkspaceViewport::get).settings_open;
         let theme = use_theme();
         TerminalSurface::use_track_focus(handle.clone(), panel_id);
@@ -318,6 +319,7 @@ impl ComponentOwned for Panel {
                 background: background_color,
                 allow_focus: true,
                 pointer_enabled: !drag_active,
+                wheel_zoom_modifier: Some(ctrl_held.0),
                 show_scrollbar: true,
                 preserved_grid: preserved.then_some(remote_grid),
                 shell_exited: shell_exited && !matches!(remote_phase, Some(RemotePhase::Failed(_))),

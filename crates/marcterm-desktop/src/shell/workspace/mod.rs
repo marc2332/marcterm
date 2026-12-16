@@ -30,6 +30,15 @@ impl WorkspaceViewport {
     }
 }
 
+#[derive(Clone, Copy)]
+struct CtrlHeld(State<bool>);
+
+impl CtrlHeld {
+    fn get() -> Self {
+        consume_context()
+    }
+}
+
 #[derive(PartialEq)]
 pub(super) struct DesktopWorkspace;
 
@@ -49,6 +58,14 @@ impl Component for DesktopWorkspace {
         // Alt enables panel dragging.
         let mut alt_held = use_state(|| false);
         use_provide_context(move || AltHeld(alt_held));
+        let mut ctrl_held = use_state(|| false);
+        use_provide_context(move || CtrlHeld(ctrl_held));
+        let window_focused = use_hook(|| Platform::get().current_window().is_app_focused);
+        use_side_effect(move || {
+            if !*window_focused.read() {
+                ctrl_held.set_if_modified(false);
+            }
+        });
 
         let (show_welcome, notice) = {
             let state = radio.read();
@@ -58,16 +75,16 @@ impl Component for DesktopWorkspace {
             )
         };
 
-        let on_global_key_down = move |e: Event<KeyboardEventData>| {
-            if e.key == Key::Named(NamedKey::Alt) {
-                alt_held.set_if_modified(true);
-            }
+        let on_global_key_down = move |e: Event<KeyboardEventData>| match e.key {
+            Key::Named(NamedKey::Alt) => alt_held.set_if_modified(true),
+            Key::Named(NamedKey::Control) => ctrl_held.set_if_modified(true),
+            _ => {}
         };
 
-        let on_global_key_up = move |e: Event<KeyboardEventData>| {
-            if e.key == Key::Named(NamedKey::Alt) {
-                alt_held.set_if_modified(false);
-            }
+        let on_global_key_up = move |e: Event<KeyboardEventData>| match e.key {
+            Key::Named(NamedKey::Alt) => alt_held.set_if_modified(false),
+            Key::Named(NamedKey::Control) => ctrl_held.set_if_modified(false),
+            _ => {}
         };
 
         let on_key_down = move |e: Event<KeyboardEventData>| {

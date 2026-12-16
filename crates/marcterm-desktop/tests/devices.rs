@@ -1467,6 +1467,105 @@ fn original_sidebar_projects_worktrees_tabs_and_splits_use_the_server() {
 }
 
 #[test]
+fn ctrl_wheel_resizes_only_the_desktop_terminal() {
+    let server = Server::new();
+    let _runtime_guard = server.runtime.enter();
+    let path = server.directory.path().join("wheel-zoom.json");
+    block_on(DeviceProfile::save(&path, &[server.profile("Zoom server")])).unwrap();
+    let mut runner = launch(path, 1100.);
+    click_label(&mut runner, "Zoom server");
+    sign_in(&mut runner, &server.api_key);
+    click_label(&mut runner, "New Terminal");
+    wait_for(&mut runner, |runner| {
+        terminal_count(runner) == 1
+            && !label_exists(runner, "Connecting to server…")
+            && server
+                .sessions()
+                .iter()
+                .any(|session| session.controller_attached)
+    });
+
+    let terminal_area = runner
+        .find(|node, element| {
+            (element.accessibility().builder.role() == AccessibilityRole::Terminal)
+                .then(|| node.layout().area.to_f64())
+        })
+        .expect("terminal area");
+    let terminal_point = terminal_area.center();
+    let outside = (2., 2.).into();
+    assert!(!terminal_area.contains(outside));
+
+    let control = |runner: &mut TestingRunner, held| {
+        runner.send_event(PlatformEvent::Keyboard {
+            name: if held {
+                KeyboardEventName::KeyDown
+            } else {
+                KeyboardEventName::KeyUp
+            },
+            key: Key::Named(NamedKey::Control),
+            code: Code::ControlLeft,
+            modifiers: if held {
+                Modifiers::CONTROL
+            } else {
+                Modifiers::empty()
+            },
+        });
+        runner.sync_and_update();
+    };
+    let scroll = |runner: &mut TestingRunner, cursor, scroll: (f64, f64), source| {
+        runner.send_event(PlatformEvent::Wheel {
+            name: WheelEventName::Wheel,
+            scroll: scroll.into(),
+            cursor,
+            delta: WheelDelta::Custom,
+            source,
+            phase: TouchPhase::Moved,
+        });
+        runner.sync_and_update();
+    };
+    let grid = || {
+        let session = &server.sessions()[0];
+        (session.rows, session.columns)
+    };
+
+    let initial_grid = grid();
+    control(&mut runner, true);
+    scroll(&mut runner, terminal_point, (0., 48.), WheelSource::Wheel);
+    wait_for(&mut runner, |_| grid().0 < initial_grid.0);
+    scroll(&mut runner, terminal_point, (0., -48.), WheelSource::Wheel);
+    wait_for(&mut runner, |_| grid() == initial_grid);
+
+    for (point, delta, source) in [
+        (outside, (0., 48.), WheelSource::Wheel),
+        (terminal_point, (48., 0.), WheelSource::Wheel),
+        (terminal_point, (0., 48.), WheelSource::Momentum),
+    ] {
+        scroll(&mut runner, point, delta, source);
+        runner.poll_n(Duration::from_millis(20), 8);
+        assert_eq!(
+            grid(),
+            initial_grid,
+            "unexpected zoom from {source:?} at {point:?}"
+        );
+    }
+
+    control(&mut runner, false);
+    scroll(&mut runner, terminal_point, (0., 48.), WheelSource::Wheel);
+    runner.poll_n(Duration::from_millis(20), 8);
+    assert_eq!(grid(), initial_grid, "wheel after Ctrl release zoomed");
+
+    control(&mut runner, true);
+    let mut focused = runner.run_in(|| Platform::get().current_window().is_app_focused);
+    focused.set(false);
+    runner.sync_and_update();
+    focused.set(true);
+    runner.sync_and_update();
+    scroll(&mut runner, terminal_point, (0., 48.), WheelSource::Wheel);
+    runner.poll_n(Duration::from_millis(20), 8);
+    assert_eq!(grid(), initial_grid, "wheel after window refocus zoomed");
+}
+
+#[test]
 #[cfg(unix)]
 fn new_terminal_starts_with_its_measured_viewport_size() {
     use std::os::unix::fs::PermissionsExt;

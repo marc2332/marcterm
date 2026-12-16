@@ -18,6 +18,7 @@ pub struct TerminalSurface {
     pub background: Color,
     pub allow_focus: bool,
     pub pointer_enabled: bool,
+    pub wheel_zoom_modifier: Option<State<bool>>,
     pub show_scrollbar: bool,
     pub preserved_grid: Option<(u16, u16)>,
     pub shell_exited: bool,
@@ -34,6 +35,7 @@ impl ComponentOwned for TerminalSurface {
             background,
             allow_focus,
             pointer_enabled,
+            wheel_zoom_modifier,
             show_scrollbar,
             preserved_grid,
             shell_exited,
@@ -145,6 +147,20 @@ impl ComponentOwned for TerminalSurface {
                 if !pointer_enabled {
                     return;
                 }
+                if wheel_zoom_modifier.is_some_and(|modifier| *modifier.peek())
+                    && event.delta_y.is_finite()
+                    && event.delta_y != 0.
+                    && event.source != WheelSource::Momentum
+                {
+                    if event.delta_y > 0. {
+                        radio.write().increase_font_size();
+                    } else {
+                        radio.write().decrease_font_size();
+                    }
+                    event.stop_propagation();
+                    return;
+                }
+
                 if let Some((row, column)) = to_cell(event.global_location) {
                     handle.wheel(event.delta_y, row, column);
                 }

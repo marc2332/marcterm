@@ -191,6 +191,7 @@ impl ComponentOwned for Panel {
                     background,
                     allow_focus,
                     pointer_enabled: true,
+                    wheel_zoom_modifier: None,
                     show_scrollbar: false,
                     preserved_grid,
                     shell_exited,
