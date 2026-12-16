@@ -23,7 +23,7 @@ android {
         applicationId = "io.marc.term"
         minSdk = 31
         targetSdk = 36
-        versionCode = 1
+        versionCode = 2
         versionName = workspaceVersion
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")

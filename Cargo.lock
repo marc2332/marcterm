@@ -1847,7 +1847,7 @@ dependencies = [
 
 [[package]]
 name = "freya-android-host"
-version = "0.6.3"
+version = "0.7.0"
 dependencies = [
  "android-activity",
  "async-channel",
@@ -1971,7 +1971,7 @@ dependencies = [
 
 [[package]]
 name = "freya-gestures"
-version = "0.6.3"
+version = "0.7.0"
 dependencies = [
  "async-io",
  "freya",
@@ -2026,7 +2026,7 @@ dependencies = [
 
 [[package]]
 name = "freya-page"
-version = "0.6.3"
+version = "0.7.0"
 dependencies = [
  "freya",
 ]
@@ -4140,7 +4140,7 @@ dependencies = [
 
 [[package]]
 name = "marcterm-android"
-version = "0.6.3"
+version = "0.7.0"
 dependencies = [
  "async-channel",
  "axum",
@@ -4162,7 +4162,7 @@ dependencies = [
 
 [[package]]
 name = "marcterm-client"
-version = "0.6.3"
+version = "0.7.0"
 dependencies = [
  "async-channel",
  "axum",
@@ -4181,7 +4181,7 @@ dependencies = [
 
 [[package]]
 name = "marcterm-desktop"
-version = "0.6.3"
+version = "0.7.0"
 dependencies = [
  "async-channel",
  "async-io",
@@ -4210,7 +4210,7 @@ dependencies = [
 
 [[package]]
 name = "marcterm-projects"
-version = "0.6.3"
+version = "0.7.0"
 dependencies = [
  "blocking",
  "futures",
@@ -4223,7 +4223,7 @@ dependencies = [
 
 [[package]]
 name = "marcterm-protocol"
-version = "0.6.3"
+version = "0.7.0"
 dependencies = [
  "bytes",
  "hex",
@@ -4234,7 +4234,7 @@ dependencies = [
 
 [[package]]
 name = "marcterm-secrets"
-version = "0.6.3"
+version = "0.7.0"
 dependencies = [
  "android-native-keyring-store",
  "apple-native-keyring-store",
@@ -4246,7 +4246,7 @@ dependencies = [
 
 [[package]]
 name = "marcterm-server"
-version = "0.6.3"
+version = "0.7.0"
 dependencies = [
  "async-channel",
  "axum",
@@ -4280,7 +4280,7 @@ dependencies = [
 
 [[package]]
 name = "marcterm-session"
-version = "0.6.3"
+version = "0.7.0"
 dependencies = [
  "dirs",
  "hex",
@@ -4299,7 +4299,7 @@ dependencies = [
 
 [[package]]
 name = "marcterm-ui"
-version = "0.6.3"
+version = "0.7.0"
 dependencies = [
  "async-channel",
  "async-fs",

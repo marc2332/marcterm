@@ -6,8 +6,6 @@
 
 marcterm is a terminal emulator for desktop and Android, built in Rust with [Freya](https://github.com/freya-rs/freya).
 
-![marcterm desktop showing a project sidebar and split terminal panes](screenshot.png)
-
 ## Features
 
 - **Local and remote terminals:** Run locally on desktop or connect to your server from desktop or Android.
