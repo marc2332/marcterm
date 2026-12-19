@@ -94,13 +94,14 @@ async fn sessions_isolate_layouts_files_and_terminal_ownership_and_survive_resta
         assert_eq!(body["name"], name);
         ids.push(body["id"].as_str().unwrap().to_owned());
     }
+    let working_directory = tempfile::tempdir().unwrap();
     let (status, terminal) = call(
         &application,
         &token,
         Some(&ids[0]),
         "POST",
         "/api/sessions",
-        json!({}),
+        json!({"cwd": working_directory.path()}),
     )
     .await;
     assert_eq!(status, StatusCode::CREATED);
@@ -238,6 +239,7 @@ async fn sessions_isolate_layouts_files_and_terminal_ownership_and_survive_resta
     assert_eq!(renamed["id"], ids[0]);
     assert_eq!(renamed["name"], "Release work");
     state.shutdown().await;
+    working_directory.close().unwrap();
 
     let restarted = ServerState::new(Auth::new(directory.path().into()), random_id());
     restarted.restore_workspaces().await.unwrap();
@@ -284,6 +286,11 @@ async fn sessions_isolate_layouts_files_and_terminal_ownership_and_survive_resta
     )
     .await;
     assert_eq!(terminals.as_array().unwrap().len(), 1);
+    let default_directory = dirs::home_dir().unwrap_or_else(|| std::path::PathBuf::from("."));
+    assert_eq!(
+        terminals[0]["cwd"],
+        json!(default_directory.canonicalize().unwrap())
+    );
     assert_eq!(
         recovered["snapshot"]["loose_tabs"][0]["layout"]["Leaf"]["session_id"],
         terminals[0]["id"]

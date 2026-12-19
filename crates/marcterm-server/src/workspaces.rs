@@ -240,7 +240,25 @@ impl ServerState {
                 .await
                 .terminals()
                 .map_err(|error| error.1)?;
-            for (terminal, cwd) in terminals {
+            for (terminal, mut cwd) in terminals {
+                if let Some(directory) = cwd.as_deref() {
+                    let available = match tokio::fs::metadata(directory).await {
+                        Ok(metadata) => metadata.is_dir(),
+                        Err(error)
+                            if matches!(
+                                error.kind(),
+                                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+                            ) =>
+                        {
+                            false
+                        }
+                        Err(error) => return Err(format!("{}: {error}", directory.display())),
+                    };
+                    if !available {
+                        cwd = None;
+                    }
+                }
+
                 let request = CreateSession {
                     shell: None,
                     cwd,
